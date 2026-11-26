@@ -81,7 +81,7 @@
   "nativeFileChecks": {
     "installedRuntimeMatchesInBothVaults": true,
     "wrongVaultAndCancellationSnapshotsIdentical": true,
-    "upgradedBookmarkAndPreferencesMatch": null
+    "upgradedBookmarkAndPreferencesMatch": true
   },
   "reviewBaseCommit": "a5ca2ecbe1c54fc753c7a5d8995019459547187b",
   "communityScanner": "NOT TESTED",

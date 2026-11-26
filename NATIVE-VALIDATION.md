@@ -8,7 +8,9 @@ Both disposable vaults received the three runtime files extracted from the plugi
 
 With Brave set to Offline and B focused, the versioned bookmarklet copied from A’s Settings opened the draft in Paul's Vault & Research. It showed the Spanish paragraph selected in Brave and the URL ending in #openmarks-format-one. After confirmation and a vault reload, the picker found the saved paragraph and Enter updated last_opened. The saved Markdown contained the captured excerpt. The temporary browser bookmark was removed and throttling restored.
 
-Full application quit and relaunch, a native upgrade and a separate network-request count were not repeated on this revision. Other vault windows remained open. Mobile and Windows/Linux handoff remain NOT TESTED.
+The native upgrade passed in OpenMarks Routing B on Obsidian 1.15.1. The command palette showed the manager and sidebar on the tagged 0.2.13 runtime. Replacing the three runtime files from the reviewed ZIP and reloading added the standalone picker. All 2 existing bookmark notes and data.json, including favicon consent, retained their SHA-256 hashes.
+
+Full application quit and relaunch and a separate network-request count were not repeated on this revision. Other vault windows remained open. Mobile and Windows/Linux handoff remain NOT TESTED.
 
 ## Earlier build records
 

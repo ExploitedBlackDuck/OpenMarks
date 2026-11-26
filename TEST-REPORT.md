@@ -8,6 +8,8 @@ All 109 tests and production SDK checks passed on Node 20.19.5, 22.20.0 and 24.2
 
 New regressions cover manual per-origin failure accounting across queue waves and successive commands, retry timer disposal, HTML5 folder descriptions with optional closing tags, versioned and legacy payloads, Unicode snippet offsets and rejected desktop navigation. At 10,000 bookmarks on Node 22 the local picker median was 2.78 ms and p95 was 3.38 ms.
 
+The native 0.2.13 upgrade also passed on this exact runtime. See NATIVE-VALIDATION.md for the hash comparison.
+
 The official Community scanner remains NOT TESTED. npm registry DNS lookup returned ENOTFOUND. The historical minimum runtime and a full application quit and relaunch were not exercised.
 
 ## Earlier build records
