@@ -39,22 +39,22 @@
   ],
   "version": "0.2.14",
   "startingCommit": "f3b984762e7110d2dc98c1ec64638501384ad989",
-  "mainJsSha256": "8a81fba50923d362ecd92f0610e6fccc27925c9f4d3ac260ea02cdc003fc57ff",
+  "mainJsSha256": "947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d",
   "nativeEvidence": "NATIVE-VALIDATION.md",
   "testMatrix": [
     {
       "node": "20.19.5",
-      "passed": 103,
+      "passed": 109,
       "failed": 0
     },
     {
       "node": "22.20.0",
-      "passed": 103,
+      "passed": 109,
       "failed": 0
     },
     {
       "node": "24.22.1",
-      "passed": 103,
+      "passed": 109,
       "failed": 0
     }
   ],
@@ -62,31 +62,32 @@
     {
       "runtime": "v22.20.0",
       "count": 1000,
-      "pickerMedianMs": 0.43912499999999,
-      "pickerP95Ms": 0.612290999999999
+      "pickerMedianMs": 0.4760419999999783,
+      "pickerP95Ms": 0.7407080000000121
     },
     {
       "runtime": "v22.20.0",
       "count": 5000,
-      "pickerMedianMs": 1.31899999999996,
-      "pickerP95Ms": 2.540291999999681
+      "pickerMedianMs": 1.2979159999999865,
+      "pickerP95Ms": 2.320582999999715
     },
     {
       "runtime": "v22.20.0",
       "count": 10000,
-      "pickerMedianMs": 2.8379580000000715,
-      "pickerP95Ms": 3.413249999999607
+      "pickerMedianMs": 2.7819589999999152,
+      "pickerP95Ms": 3.375625000000582
     }
   ],
   "nativeFileChecks": {
     "installedRuntimeMatchesInBothVaults": true,
     "wrongVaultAndCancellationSnapshotsIdentical": true,
-    "upgradedBookmarkAndPreferencesMatch": true
+    "upgradedBookmarkAndPreferencesMatch": null
   },
-  "reviewBaseCommit": "6c6d80fe94c55138302c6a42ebbcafca8e377d99",
+  "reviewBaseCommit": "a5ca2ecbe1c54fc753c7a5d8995019459547187b",
   "communityScanner": "NOT TESTED",
   "minimumAppVersion": "1.7.2",
   "historicalMinimumRuntime": "NOT TESTED",
   "fullProcessRestart": "NOT TESTED",
-  "braveOfflineCapture": "PASS"
+  "braveOfflineCapture": "PASS",
+  "runtimeCommit": "4244ec5059055a1ceb23b32660c57d8f607e13ba"
 }

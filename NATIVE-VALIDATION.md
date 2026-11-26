@@ -1,5 +1,17 @@
 # OpenMarks 0.2.14 native validation
 
+## Versioned capture candidate, November 26
+
+Runtime commit `4244ec5`. SHA-256 `947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d`.
+
+Both disposable vaults received the three runtime files extracted from the plugin ZIP. Obsidian 1.15.1 accepted an unversioned matching capture in B and refused a mismatched target. After startup settled, both vaults had identical file inventories, hashes and modification times across refusal and cancellation, excluding workspace layout files. A first comparison spanning vault reload also recorded startup writes to settings files.
+
+With Brave set to Offline and B focused, the versioned bookmarklet copied from A’s Settings opened the draft in Paul's Vault & Research. It showed the Spanish paragraph selected in Brave and the URL ending in #openmarks-format-one. After confirmation and a vault reload, the picker found the saved paragraph and Enter updated last_opened. The saved Markdown contained the captured excerpt. The temporary browser bookmark was removed and throttling restored.
+
+Full application quit and relaunch, a native upgrade and a separate network-request count were not repeated on this revision. Other vault windows remained open. Mobile and Windows/Linux handoff remain NOT TESTED.
+
+## Earlier build records
+
 ## Final review iteration, November 26
 
 By LanternSquid. Both disposable vaults received the plugin ZIP runtime with main.js SHA-256 `8a81fba50923d362ecd92f0610e6fccc27925c9f4d3ac260ea02cdc003fc57ff`. The native app reported Obsidian 1.15.1.

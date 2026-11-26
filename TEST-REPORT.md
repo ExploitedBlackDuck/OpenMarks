@@ -1,5 +1,17 @@
 # OpenMarks 0.2.14 release candidate
 
+## Versioned capture candidate, November 26
+
+Runtime commit `4244ec5`. SHA-256 `947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d`.
+
+All 109 tests and production SDK checks passed on Node 20.19.5, 22.20.0 and 24.22.1. The builds were byte-identical. Both TypeScript configurations enable strict null checking. DOM, installer, disk lifecycle and source/demo archive parity checks passed.
+
+New regressions cover manual per-origin failure accounting across queue waves and successive commands, retry timer disposal, HTML5 folder descriptions with optional closing tags, versioned and legacy payloads, Unicode snippet offsets and rejected desktop navigation. At 10,000 bookmarks on Node 22 the local picker median was 2.78 ms and p95 was 3.38 ms.
+
+The official Community scanner remains NOT TESTED. npm registry DNS lookup returned ENOTFOUND. The historical minimum runtime and a full application quit and relaunch were not exercised.
+
+## Earlier build records
+
 ## Final review iteration, November 26
 
 By LanternSquid. Base commit `6c6d80fe94c55138302c6a42ebbcafca8e377d99`. The release branch started at `f3b984762e7110d2dc98c1ec64638501384ad989`.
