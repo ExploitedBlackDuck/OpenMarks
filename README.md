@@ -1,4 +1,4 @@
-# OpenMarks 0.2.13
+# OpenMarks 0.2.14
 
 By LanternSquid.
 
@@ -16,7 +16,7 @@ The sample library is never added automatically. Choosing the empty library keep
 
 ## Install
 
-The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.2.13.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.2.13.zip` into `<vault>/.obsidian/plugins/openmarks/`.
+The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.2.14.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.2.14.zip` into `<vault>/.obsidian/plugins/openmarks/`.
 
 The installer and Community plugin package contain only `main.js`, `manifest.json`, and `styles.css`. Compressed sample data is bundled inside `main.js` and decoded only when you choose the sample library. It does not add sample notes at startup.
 
@@ -60,3 +60,16 @@ OpenMarks accepts PNG, JPEG, GIF, ICO and WebP favicon downloads. SVG-only sites
 OpenMarks lists files within its bookmark and export folders. The Save URL from clipboard command reads the clipboard. The Copy URL action writes the selected bookmark address. Both require a user action.
 
 Build from a clean checkout with `npm ci` and `npm run build`. To update the sample library, run `npm run generate:samples` after editing the demo notes and commit the generated module. Normal builds verify the stored payload.
+
+
+## Browser capture and keyboard search
+
+In OpenMarks settings, find **Browser capture** and choose **Copy bookmarklet**. Create a bookmark in Brave and paste the copied text into its URL field. Select a passage on an HTTP or HTTPS page and click the bookmark. Allow Brave to open Obsidian. Check the vault name beside **Save bookmark**. Edit the title, URL, collection, passage or notes before saving. Each invocation opens a separate draft.
+
+On macOS with Obsidian 1.15.1, targeting a registered vault by ID reached that vault while another vault was active. OpenMarks checks the destination against the local registry. An unidentified vault or a mismatched destination stops capture. Set up a new bookmarklet if the vault registration changes. Browser capture currently requires a desktop filesystem vault. Mobile capture is untested.
+
+URL and selection limits are 4,096 UTF-16 code units each. Titles allow 240. The encoded handoff allows 32,768 characters. Oversized input is rejected. Select less text if the passage is too long. Captured passages go in an unlabelled code fence under **Captured excerpt**. Remove the passage to omit the section. Your notes go outside the fence. A duplicate offers to open the existing local note and keeps your draft available.
+
+Run **OpenMarks: Open bookmark** from an ordinary note. You can assign it a shortcut in Settings → Hotkeys. Every search term must match. Matches can span bookmark properties and the note body. Use the arrows to choose a result. Escape dismisses the picker. Enter opens the page and updates Recently Opened.
+
+Capture and search work locally. Only saving a new bookmark can trigger automatic favicon retrieval, subject to your existing preference and cache. When enabled, OpenMarks may request the page and its icon. Opening a result asks the system browser to navigate.

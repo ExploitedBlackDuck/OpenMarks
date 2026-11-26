@@ -31,3 +31,11 @@ await esbuild.build({
     build.onResolve({ filter: /^obsidian$/ }, () => ({ path: resolve('tests/obsidian-mock.mjs'), external: true }));
   } }],
 });
+
+await esbuild.build({entryPoints:['src/capture.ts','src/picker.ts'],bundle:true,platform:'node',format:'esm',outdir:'.test-build',outExtension:{'.js':'.mjs'}});
+
+await esbuild.build({
+  stdin: {contents: "export {default as Plugin} from './src/main.ts'; export {DashboardView} from './src/ui.ts'; export {CaptureModal} from './src/capture-ui.ts';",resolveDir:process.cwd()},
+  bundle:true, platform:'node',format:'esm',outfile:'.test-build/application.mjs',
+  plugins:[{name:'obsidian-api',setup(build){build.onResolve({filter:/^obsidian$/},()=>({path:resolve('tests/obsidian-mock.mjs'),external:true}));}}]
+});

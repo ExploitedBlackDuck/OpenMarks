@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14
+
+Browser capture opens an editable, vault-checked draft with an optional literal passage. The Open bookmark command searches bookmark properties and note bodies locally.
+
 ## 0.2.13
 
 - Verify the bundled sample library during builds and reuse its committed bytes.

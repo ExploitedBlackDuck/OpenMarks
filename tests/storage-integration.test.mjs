@@ -3,30 +3,7 @@ import assert from 'node:assert/strict';
 import { BookmarkStore } from '../.test-build/storage.mjs';
 import { TFile, TFolder } from './obsidian-mock.mjs';
 
-function fakeApp() {
-  const files = new Map(); const trash = new Set(); const folders = new Set();
-  let beforeProcessFrontMatter = null;
-  let readFailures = 0;
-  const vault = {
-    getAbstractFileByPath: (path) => files.get(path) ?? (folders.has(path) || path === '_openmarks/bookmarks' ? new TFolder(path, [...files.values()].filter(file => file.path.startsWith(path + '/'))) : null),
-    cachedRead: async (file) => { if (readFailures > 0) { readFailures--; throw new Error('simulated read-back failure'); } return file.content; },
-    create: async (path, content) => { if (files.has(path)) throw new Error('File already exists.'); const file = new TFile(path, content); files.set(path, file); return file; },
-    createFolder: async (path) => { folders.add(path); },
-    process: async (file, callback) => { file.content = callback(file.content); return file.content; },
-  };
-  const fileManager = {
-    processFrontMatter: async (file, callback) => {
-      await beforeProcessFrontMatter?.(file);
-      const match = file.content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-      const frontmatter = match ? JSON.parse(match[1]) : {};
-      const body = match?.[2] ?? file.content;
-      callback(frontmatter);
-      file.content = `---\n${JSON.stringify(frontmatter, null, 2)}\n---\n${body}`;
-    },
-    trashFile: async (file) => { files.delete(file.path); trash.add(file.path); },
-  };
-  return { app: { vault, fileManager }, files, trash, setBeforeProcessFrontMatter(callback) { beforeProcessFrontMatter = callback; }, setReadFailures(count) { readFailures = count; } };
-}
+import {fakeApp} from './vault-fixture.mjs';
 
 test('bookmark store creates, updates, reloads, and trashes Markdown notes', async () => {
   const { app, files, trash } = fakeApp(); const store = new BookmarkStore(app);
@@ -327,4 +304,17 @@ test('folder discovery visits nested bookmark folders and leaves sibling folders
   assert.deepEqual([...filesInFolder(app, root)], [direct, nested]);
   assert.deepEqual([...filesInFolder(app, '_openmarks/exports')], []);
   assert.deepEqual(requested, [root, '_openmarks/exports']);
+});
+
+test('confirmed capture races, write retry and restart retain exact fenced excerpt',async()=>{
+ const {captureBody}=await import('../.test-build/capture.mjs');
+ const {pickerMatches}=await import('../.test-build/picker.mjs');
+ const {app,files}=fakeApp(); const store=new BookmarkStore(app);
+ const draft={url:'http://10.2.3.4/?x=1#anchor',title:'---',notes:captureBody('[[wiki]]\n---\n```\nunique ice shelf\n```','my notes')};
+ const create=app.vault.create;app.vault.create=async()=>{throw Error('disk full')};await assert.rejects(store.create(draft),/disk full/);app.vault.create=create;
+ const other={...draft,title:'other',notes:'unconfirmed excerpt'};
+ const [first,second,third]=await Promise.allSettled([store.create(draft),store.create(other),store.create({...other,url:'https://example.org/other'})]);
+ assert.equal(first.status,'fulfilled');assert.equal(second.status,'rejected');assert.equal(third.status,'fulfilled');assert.equal(files.size,2);
+ const restarted=new BookmarkStore(app);await restarted.load();const hit=pickerMatches(restarted.all(),'unique ice shelf')[0].item;
+ assert.equal(hit.title,'---');assert.equal(hit.url,draft.url);assert.equal(hit.notes,draft.notes+'\n');assert.ok(files.get(hit.path).content.endsWith(draft.notes+'\n'));
 });

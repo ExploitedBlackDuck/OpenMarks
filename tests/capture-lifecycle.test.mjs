@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseHTML} from 'linkedom';
+import {Plugin,DashboardView,CaptureModal} from '../.test-build/application.mjs';
+import {fakeApp} from './vault-fixture.mjs';
+import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler} from './obsidian-mock.mjs';
+
+const {document,HTMLElement,HTMLSelectElement}=parseHTML('<html><body></body></html>');
+globalThis.window=globalThis;
+Object.assign(HTMLElement.prototype,{
+  createEl(tag,opts={}){const e=document.createElement(tag);if(opts.cls)e.className=opts.cls;if(opts.text)e.textContent=opts.text;if(opts.value)e.value=opts.value;for(const [k,v] of Object.entries(opts.attr??{}))e.setAttribute(k,v);this.append(e);return e;},
+  createDiv(opts){return this.createEl('div',opts);},createSpan(opts){return this.createEl('span',opts);},
+  empty(){this.replaceChildren();},addClass(cls){this.classList.add(cls);},setText(text){this.textContent=text;}
+});
+Object.defineProperty(HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.getAttribute('value');},set(v){this.setAttribute('value',v);}});
+Setting.prototype.setName=function(){this.controlEl=this.container.createDiv();return this;};
+Setting.prototype.addText=Setting.prototype.addTextArea=function(fn){const control={setValue(){return this;},onChange(){return this;}};fn(control);return this;};
+Modal.prototype.close=function(){this.closed=true;};
+const wait=()=>new Promise(r=>setTimeout(r,2));
+async function until(check){for(let i=0;i<1500;i++){if(check())return;await wait();}assert.fail('Fixture timed out');}
+
+test('startup gates the picker and capture; creation and real card redraw share one consent-controlled job',async(t)=>{
+ const {app,files}=fakeApp();const handlers={},commands={};let layout,view;
+ const plugin=new Plugin();t.after(()=>plugin.onunload());plugin.app=app;plugin.loadData=async()=>({onboardingCompleted:true,automaticFavicons:false,faviconPrivacyChoice:true});plugin.saveData=async()=>{};
+ Object.assign(plugin,{addSettingTab(){},registerView(){},addRibbonIcon(){},registerEvent(){},addCommand(cmd){commands[cmd.id]=cmd;},registerObsidianProtocolHandler(_,handler){handlers.uri=handler;}});
+ app.workspace={onLayoutReady(fn){layout=fn;},getLeavesOfType(type){return view && type===view.getViewType()?[{view}]:[];}};
+ app.vault.getName=()=> 'Test';app.vault.on=(key,fn)=>{handlers[key]=fn;};
+ const create=app.vault.create;
+ app.vault.create=async(...args)=>{const f=await create(...args);handlers.create(f);return f;};
+ app.vault.adapter={writeBinary:async(path)=>files.set(path,new TFile(path))};app.vault.getResourcePath=f=>f.path;
+ await plugin.onload();
+ let ready=false;plugin.initialization.then(()=>ready=true);await wait();assert.equal(ready,false);
+ layout();await plugin.initialization;assert.equal(ready,true);assert.ok(commands['open-bookmark']);assert.equal(commands['open-bookmark'].hotkeys,undefined);
+ const calls=[];let releaseMetadata;
+ setRequestUrlHandler(async({url})=>{
+   calls.push(url);
+   if(url.endsWith('icon.png'))return {status:200,headers:{'content-type':'image/png'},arrayBuffer:Uint8Array.of(137,80,78,71,13,10,26,10).buffer};
+   await new Promise(r=>releaseMetadata=r);
+   return {status:200,headers:{'content-type':'text/html'},text:'<link rel="icon" href="/icon.png">'};
+ });
+ view=new DashboardView({},plugin);view.app=app;view.contentEl=document.createElement('div');
+ const open=(url,excerpt='kept')=>{
+   const m=new CaptureModal(app,plugin,{url,title:'---',excerpt});m.titleEl=document.createElement('h2');m.contentEl=document.createElement('div');m.onOpen();return m;
+ };
+ const save=function(m){return m.contentEl.querySelector('.mod-cta').onclick();};
+ const cancel=open('https://example.org/cancel');cancel.close();assert.equal(files.size,0);assert.deepEqual(calls,[]);
+ const off=open('https://example.org/off');await save(off);await view.render();assert.equal(off.closed,true);assert.deepEqual(calls,[]);
+ await plugin.store.delete(plugin.store.findByUrl('https://example.org/off').id);
+ plugin.automaticFavicons=true;
+ const priv=open('http://10.1.2.3/path');await save(priv);
+ const pending=open('https://www.python.org/guide#topic');
+ const failedCreate=app.vault.create;app.vault.create=async()=>{throw Error('disk full');};await save(pending);assert.ok(!pending.closed);assert.match(pending.contentEl.textContent,/disk full/);assert.equal(pending.contentEl.querySelector('textarea').value,'kept');app.vault.create=failedCreate;
+ view.filters={query:'www.python.org'};
+ await save(pending);await until(()=>Boolean(releaseMetadata));await view.render();
+ assert.equal(view.contentEl.querySelectorAll('.openmarks-card').length,1);assert.deepEqual(calls,['https://www.python.org/guide#topic']);releaseMetadata();
+ await until(()=>plugin.faviconQueue.state.completed===1);assert.deepEqual(calls,['https://www.python.org/guide#topic','https://www.python.org/icon.png']);
+ await view.render();assert.equal(plugin.faviconQueue.state.completed,1);assert.equal(calls.length,2);
+ const cached=open('https://www.python.org/other');await save(cached);await until(()=>Boolean(plugin.store.findByUrl('https://www.python.org/other').favicon));await view.render();assert.equal(calls.length,2);
+ plugin.onunload();
+});
+
+test('a URI received before preferences and layout waits for the loaded index',async(t)=>{
+ const {app}=fakeApp();
+ const plugin=new Plugin(); plugin.app=app;let receive,layout,loadPrefs;const shown=[];
+ const originalOpen=Modal.prototype.open;
+ Modal.prototype.open=function(){shown.push(this);};
+ t.after(()=>{Modal.prototype.open=originalOpen;Platform.isDesktopApp=false;delete window.require;plugin.onunload();});
+ Platform.isDesktopApp=true;
+ const id='0123456789abcdef';
+ window.require=name=>({
+   fs:{readFileSync:()=>JSON.stringify({vaults:{[id]:{path:'/vault'}}}),realpathSync:p=>p},
+   os:{homedir:()=>'/test'},process:{platform:'darwin'},path:{join:(...parts)=>parts.join('/')}
+ }[name]);
+ app.vault.getName=()=> 'Same name';app.vault.adapter=Object.assign(new FileSystemAdapter(),{getBasePath:()=>'/vault'});
+ app.vault.on=()=>{};app.workspace={onLayoutReady(fn){layout=fn;},getLeavesOfType(){return [];}};
+ plugin.loadData=()=>new Promise(r=>loadPrefs=r);plugin.saveData=()=>assert.fail('capture changed preferences');
+ Object.assign(plugin,{registerObsidianProtocolHandler(_,fn){receive=fn;},registerView(){},addCommand(){},addRibbonIcon(){},addSettingTab(){},registerEvent(){}});
+ const startup=plugin.onload();
+ const capture=receive({action:'openmarks-capture',vault:id,['capture.'+new URLSearchParams({target:id,url:'https://example.org/',title:'test',excerpt:'text'}).toString()]:'1'});
+ assert.equal(shown.length,0);loadPrefs(null);await startup;assert.equal(shown.length,0);layout();await capture;
+ assert.equal(shown.length,2);assert.ok(shown[1] instanceof CaptureModal);assert.equal(plugin.faviconPrivacyChoice,false);assert.equal(plugin.store.all().length,0);
+});

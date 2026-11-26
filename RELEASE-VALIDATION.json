@@ -36,5 +36,51 @@
       "Native Obsidian application",
       "NOT TESTED"
     ]
-  ]
+  ],
+  "version": "0.2.14",
+  "startingCommit": "f3b984762e7110d2dc98c1ec64638501384ad989",
+  "mainJsSha256": "8656150e3bbf33254dee2c8f04a576c7866071bc7775173d237cbed06a26b362",
+  "nativeEvidence": "NATIVE-VALIDATION.md",
+  "testMatrix": [
+    {
+      "node": "20.19.5",
+      "passed": 95,
+      "failed": 0
+    },
+    {
+      "node": "22.20.0",
+      "passed": 95,
+      "failed": 0
+    },
+    {
+      "node": "24.22.3",
+      "passed": 95,
+      "failed": 0
+    }
+  ],
+  "pickerBenchmark": [
+    {
+      "runtime": "v22.20.0",
+      "count": 1000,
+      "pickerMedianMs": 0.4448330000000169,
+      "pickerP95Ms": 0.7057499999999948
+    },
+    {
+      "runtime": "v22.20.0",
+      "count": 5000,
+      "pickerMedianMs": 1.3117499999998472,
+      "pickerP95Ms": 3.2288329999996677
+    },
+    {
+      "runtime": "v22.20.0",
+      "count": 10000,
+      "pickerMedianMs": 2.6305410000004485,
+      "pickerP95Ms": 2.981999999999971
+    }
+  ],
+  "nativeFileChecks": {
+    "installedRuntimeMatchesInBothVaults": true,
+    "wrongVaultAndCancellationSnapshotsIdentical": true,
+    "upgradedBookmarkAndPreferencesMatch": true
+  }
 }

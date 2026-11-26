@@ -1,3 +1,7 @@
+import { registeredVaultId } from './vault-id.ts';
+import { isPublicWebUrl } from './security.ts';
+import { readCapture } from './capture.ts';
+import { CaptureModal, BookmarkPicker } from './capture-ui.ts';
 import { Notice, Platform, Plugin, TFile, normalizePath } from 'obsidian';
 import { FAVICON_ROOT, normalizeUrl } from './model.ts';
 import type { Bookmark, BookmarkDraft } from './model.ts';
@@ -42,6 +46,14 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   get isImporting(): boolean { return this.importInProgress; }
   onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); for (const timer of this.faviconRetryTimers) window.clearTimeout(timer); this.faviconRetryTimers.clear(); void this.faviconCacheWriter?.stopAndFlush(); }
   async onload(): Promise<void> {
+    void this.initialization.catch(() => {});
+    this.registerObsidianProtocolHandler('openmarks-capture', async data => {
+      try {
+        const draft = readCapture(data, registeredVaultId(this.app));
+        await this.initialization;
+        new CaptureModal(this.app, this, draft).open();
+      } catch (error) { new Notice(`Capture stopped in ${this.app.vault.getName()}. ${String(error)}`); }
+    });
     const saved = await this.loadData() as { displayMode?: string; defaultCollection?: string; onboardingCompleted?: boolean; automaticFavicons?: boolean; faviconPrivacyChoice?: boolean; faviconsDuringImport?: boolean; faviconRefreshDays?: number; faviconCacheIndex?: unknown } | null;
     if (saved?.displayMode && ['compact', 'comfortable', 'gallery', 'list'].includes(saved.displayMode)) this.displayMode = saved.displayMode as typeof this.displayMode;
     this.defaultCollection = saved?.defaultCollection?.trim() || 'Unsorted';
@@ -65,6 +77,9 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     this.addSettingTab(new OpenMarksSettingTab(this.app, this, this));
     this.registerView(DASHBOARD_VIEW, (leaf) => new DashboardView(leaf, this));
     this.registerView(SIDEBAR_VIEW, (leaf) => new SidebarView(leaf, this));
+    this.addCommand({ id: 'open-bookmark', name: 'Open bookmark', callback: () => {
+      void this.initialization.then(() => new BookmarkPicker(this.app, this).open()).catch(error => new Notice(String(error)));
+    } });
     this.addCommand({ id: 'open-dashboard', name: 'Open bookmark manager', callback: () => void this.openDashboard() });
     this.addCommand({ id: 'add-bookmark', name: 'Add bookmark', callback: () => new BookmarkModal(this.app, this).open() });
     this.addCommand({ id: 'save-clipboard-url', name: 'Save URL from clipboard', callback: () => void this.saveClipboardUrl() });
@@ -74,7 +89,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     this.addRibbonIcon('bookmark', 'Open OpenMarks', () => void this.openDashboard());
     this.app.workspace.onLayoutReady(() => {
       this.watchVaultChanges();
-      this.initialization = this.store.load().then(async () => {
+      void this.store.load().then(async () => {
         await this.migrateFaviconCacheIndex();
         await this.restoreCachedFaviconReferences();
         await this.refresh();
@@ -86,11 +101,14 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
         }
         if (!this.faviconPrivacyChoice && this.store.all().length > 0) new FaviconConsentModal(this.app, this).open();
         this.enqueueMissingFavicons(0);
-      }).catch((error: unknown) => { new Notice(`OpenMarks could not load the library: ${String(error)}`); });
+        this.finishInitialization();
+      }).catch((error: unknown) => { this.failInitialization(error); new Notice(`OpenMarks could not load the library: ${String(error)}`); });
     });
   }
 
-  initialization: Promise<void> = Promise.resolve();
+  private finishInitialization!: () => void;
+  private failInitialization!: (error: unknown) => void;
+  initialization = new Promise<void>((resolve, reject) => { this.finishInitialization = resolve; this.failInitialization = reject; });
 
   private watchVaultChanges(): void {
     this.registerEvent(this.app.vault.on('create', (file) => {
@@ -214,6 +232,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     const now = Date.now();
     const eligible = items.filter((item) => {
       const current = this.store.get(item.id) ?? item;
+      if (!isPublicWebUrl(current.url)) return false;
       if (force) this.deferredFavicons.release([current.id]);
       if (!force && this.deferredFavicons.shouldSkip(current.id)) return false;
       const cache = this.faviconRecord(current);

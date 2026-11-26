@@ -5,7 +5,9 @@ declare module 'obsidian' {
   export class TFolder extends TAbstractFile { children: TAbstractFile[]; }
   export class TFile extends TAbstractFile { }
   export interface FrontMatterCache { [key: string]: any; }
+  export class FileSystemAdapter { getBasePath(): string; }
   export interface Vault {
+    getName(): string;
     configDir: string;
     getMarkdownFiles(): TFile[];
     getFiles(): TFile[];
@@ -38,6 +40,7 @@ declare module 'obsidian' {
     manifest: { id: string; dir?: string };
     loadData(): Promise<unknown>;
     saveData(data: unknown): Promise<void>;
+    registerObsidianProtocolHandler(action: string, handler: (data: Record<string,string>) => void): void;
     registerView(type: string, factory: (leaf: WorkspaceLeaf) => ItemView): void;
     addCommand(command: { id: string; name: string; callback: () => void }): void;
     addRibbonIcon(icon: string, title: string, callback: () => void): HTMLElement;
@@ -55,6 +58,7 @@ declare module 'obsidian' {
     app: App; modalEl: HTMLElement; contentEl: HTMLElement; titleEl: HTMLElement;
     constructor(app: App); open(): void; close(): void; onOpen(): void; onClose(): void;
   }
+  export abstract class SuggestModal<T> extends Modal { setPlaceholder(value: string): void; abstract getSuggestions(query: string): T[]; abstract renderSuggestion(value: T, el: HTMLElement): void; abstract onChooseSuggestion(value: T): void; }
   export class Menu {
     addItem(callback: (item: MenuItem) => void): this;
     showAtMouseEvent(event: MouseEvent): void;
@@ -67,7 +71,7 @@ declare module 'obsidian' {
   export interface ToggleComponent { setValue(value: boolean): this; onChange(callback: (value: boolean) => void): this; }
   export interface ButtonComponent { setButtonText(value: string): this; onClick(callback: () => void): this; }
   export class Setting {
-    constructor(container: HTMLElement); setName(name: string): this; setDesc(description: string): this; setHeading(): this;
+    controlEl: HTMLElement; constructor(container: HTMLElement); setName(name: string): this; setDesc(description: string): this; setHeading(): this;
     addText(callback: (component: TextComponent) => void): this;
     addTextArea(callback: (component: TextAreaComponent) => void): this;
     addDropdown(callback: (component: DropdownComponent) => void): this;

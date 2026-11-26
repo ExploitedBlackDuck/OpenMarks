@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { searchBookmarks } from '../src/model.ts';
+import { pickerMatches } from '../src/picker.ts';
 import { previewImport } from '../src/import-export.ts';
 import { TFile, TFolder } from '../tests/obsidian-mock.mjs';
 
@@ -54,6 +55,14 @@ for (const count of [1_000, 5_000, 10_000]) {
   const matches = searchBookmarks(reloadStore.all(), { query: 'benchmark bookmark 999', sort: 'title' });
   const searchMs = performance.now() - searchStart;
 
+  const timings = [];
+  for (let i = 0; i < 21; i++) {
+    const start = performance.now();
+    pickerMatches(reloadStore.all(), 'benchmark bookmark 999');
+    if (i) timings.push(performance.now() - start);
+  }
+  timings.sort((a,b) => a-b);
+  console.log(JSON.stringify({runtime: process.version, count, pickerMedianMs: timings[9], pickerP95Ms: timings[18]}));
   const rows = drafts.map((draft, index) => ({ draft, sourceLine: index + 1 }));
   const duplicateStart = performance.now();
   const preview = previewImport(rows, reloadStore.all());

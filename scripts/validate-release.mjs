@@ -58,7 +58,7 @@ try {
     class Plugin {
       loadData(){return fs.existsSync(data)?JSON.parse(fs.readFileSync(data)):null;}
       saveData(value){fs.writeFileSync(data,JSON.stringify(value));}
-      registerView(){} addSettingTab(){} addCommand(){} addRibbonIcon(){} registerEvent(){}
+      registerObsidianProtocolHandler(){} registerView(){} addSettingTab(){} addCommand(){} addRibbonIcon(){} registerEvent(){}
     }
     const sdk={...mock,Plugin,PluginSettingTab:class {},Platform:{},Modal:class{open(){modals.push(this);}},requestUrl(){requests++;throw Error('unexpected network request');}};
     const bundle={exports:{}};

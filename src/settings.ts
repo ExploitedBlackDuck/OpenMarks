@@ -1,3 +1,5 @@
+import { registeredVaultId } from './vault-id.ts';
+import { makeBookmarklet } from './capture.ts';
 import { Notice, PluginSettingTab, Setting } from 'obsidian';
 import type { App, Plugin } from 'obsidian';
 import { ExportCleanupModal } from './ui.ts';
@@ -40,6 +42,18 @@ export class OpenMarksSettingTab extends PluginSettingTab {
         })); } },
         { name: 'Gallery previews', desc: 'OpenMarks does not download webpage preview images because Obsidian does not expose controls to restrict redirect destinations. Previews cached in this vault remain available.',
           render: () => { } },
+      ] },
+      { type: 'group' as const, heading: 'Browser capture', items: [
+        { name: 'Destination vault', desc: this.appInstance.vault.getName?.() ?? '',
+          render: (setting: Setting) => { setting.addButton(button => button.setButtonText('Copy bookmarklet').onClick(async () => {
+            try {
+              const id = registeredVaultId(this.appInstance);
+              if (!id) throw new Error('This installation could not identify a unique destination vault.');
+              await navigator.clipboard.writeText(makeBookmarklet(id));
+              new Notice('Bookmarklet copied. Paste it into the URL field of a browser bookmark.');
+            } catch (error) { new Notice(String(error)); }
+          })); } },
+        { name: 'Install in your browser', desc: 'Create a bookmark named OpenMarks. Paste the copied bookmarklet into its URL field. Select a passage on a page and click the bookmark.', render: () => {} }
       ] },
       { type: 'group' as const, heading: 'Favicons', items: [
         { name: 'Automatically retrieve favicons', desc: 'When enabled, OpenMarks contacts bookmarked websites to find and cache their icons. This may disclose your IP address and access timing. Disabling automatic retrieval does not remove cached icons.',
