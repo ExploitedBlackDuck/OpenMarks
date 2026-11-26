@@ -20,14 +20,14 @@ test('capture rejects wrong, missing, repeated, unknown and malformed fields',()
  assert.throws(()=>readCapture(raw(payload),null));assert.throws(()=>readCapture(raw(payload),'other'));
 });
 test('capture validates explicit URLs and controls without blocking private bookmarks',()=>{
- for(const url of ['other','ftp://a','file:///tmp/a','https:///a','https://user:pass@example.org','https://a/\nx','https://a/%zz','https://a\\b'])assert.throws(()=>validateCapture({...source,url}));
+ for(const url of ['other','ftp://a','file:///tmp/a','https:///a','https://user:pass@example.org','https://a/\nx','https://a\\b'])assert.throws(()=>validateCapture({...source,url}));
  for(const title of ['hi\u0000','\n'])assert.throws(()=>validateCapture({...source,title}));
  assert.throws(()=>validateCapture({...source,excerpt:'hi\u001b'}));assert.equal(validateCapture({...source,url:'http://10.0.0.1/page'}),'http://10.0.0.1/page');
 });
 test('capture limits reject overflow and preserve complete values at the boundary',()=>{
  for(const [field,max] of Object.entries(captureLimits).filter(([k])=>k!=='uri')){
   const start=field==='url'?'https://example.org/':'';const val=start+'x'.repeat(max-start.length);const d={...source,[field]:val};
-  assert.equal(invoke(d).alerts.length,0);assert.doesNotThrow(()=>validateCapture(d));assert.equal(invoke({...d,[field]:val+'x'}).alerts.length,1);assert.throws(()=>validateCapture({...d,[field]:val+'x'}));
+  assert.equal(invoke(d).alerts.length,0);assert.doesNotThrow(()=>validateCapture(d));assert.equal(invoke({...d,[field]:val+'x'}).alerts.length,field==='title'?0:1);assert.throws(()=>validateCapture({...d,[field]:val+'x'}));
  }
  let d={...source,excerpt:'雪'.repeat(4096)};assert.equal(invoke(d).alerts.length,1);assert.throws(()=>readCapture(raw(new URLSearchParams({target:id,...d}).toString()),id));
 });
@@ -47,4 +47,11 @@ test('complete URI accepts exactly its maximum encoded length',()=>{
  const atLimit=invoke({...source,excerpt});assert.equal(atLimit.uri.length,captureLimits.uri);assert.equal(atLimit.alerts.length,0);
  assert.equal(readCapture(Object.fromEntries(new URL(atLimit.uri).searchParams),id).excerpt,excerpt);
  assert.equal(invoke({...source,excerpt:excerpt+'a'}).alerts.length,1);
+});
+
+test('bookmarklet preserves bare percent and prepares editable titles and page breaks',()=>{
+ const d={url:'https://example.org/100%?rate=50%#%',title:'A\nB'+'x'.repeat(300),excerpt:'a\fb\vc'};
+ const {uri,alerts}=invoke(d);assert.deepEqual(alerts,[]);
+ assert.deepEqual(readCapture(Object.fromEntries(new URL(uri).searchParams),id),{url:d.url,title:'A B'+'x'.repeat(237),excerpt:'a\nb\nc'});
+ assert.throws(()=>readCapture(raw('target='+encodeURIComponent(id)+'&url=%ZZ'),id));
 });

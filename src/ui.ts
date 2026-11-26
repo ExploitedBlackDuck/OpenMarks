@@ -35,6 +35,7 @@ export interface OpenMarksHost {
   enqueueFavicons(items: readonly Bookmark[], priority?: number, force?: boolean): void;
   deferFavicons(ids: readonly string[]): void;
   beginImport(): boolean; endImport(): void;
+  afterCapture(saved: Bookmark): Promise<void>;
   completeOnboarding(): Promise<void>;
   installSampleLibrary(): Promise<void>;
 }

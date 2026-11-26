@@ -1,5 +1,25 @@
 # OpenMarks 0.2.14 native validation
 
+By LanternSquid. November 26, 2026.
+
+## Revised runtime
+
+Both disposable vaults received the three files extracted from the plugin ZIP. Their main.js files matched SHA-256 `5e174f5a01839bfa7baad9abaed551a9fb702cafe6572b2126ee2f974f779092`. The following observations used Brave on macOS and Obsidian 1.15.1.
+
+| Check | Observation |
+| --- | --- |
+| Direct routing | With OpenMarks Routing B focused, a Brave toolbar bookmark copied from A's Settings brought Paul's Vault & Research forward. The draft contained Example Domain, the full URL and the selected English paragraph. |
+| Duplicate and editing | The existing URL disabled Save. Changing the URL to a page containing a literal percent sign enabled Save. The saved note preserved the percent, query and fragment and removed surrounding typed spaces. |
+| Wrong vault and cancellation | A native URI link in a disposable note routed to B with A's embedded target. B displayed a stop notice. A matching URI in B opened a draft with Cancel. Comparing both vaults before and after found identical hashes and modification times, excluding workspace layout files. |
+| Network consent | Retrieval was off. A disposable Electron request-url observer recorded a startup request and zero additional requests during the browser capture, editing and save interval. |
+| Reading and search | The saved Markdown held a fenced passage. Reading view displayed the heading and literal paragraph. After Reload app, the picker found the passage. Escape returned focus to the ordinary Start note. With one qualifying result, Enter triggered one external-open observation and updated last_opened on the selected bookmark. The observer counted the navigation call and did not record the browser's final address. |
+| Upgrade | B loaded the tagged 0.2.13 runtime. Its command palette gained the standalone picker after replacing only main.js, manifest.json and styles.css and reloading. Both existing bookmark files and plugin settings including consent retained their SHA-256 hashes. |
+
+The temporary toolbar bookmark was removed and the observer was disabled. Full process restart and an explicitly offline Brave tab were not repeated on this build. Other vault windows were in use. Mobile, Windows and Linux were not tested.
+
+## Previous candidate evidence
+
+
 By LanternSquid. November 25, 2026.
 
 **PASS for the macOS desktop acceptance scenario.** Obsidian 1.15.1 (installer 1.12.7), Brave bundle 158.1.100.58 and macOS 27.3 (26C5047e) were used. Both disposable vaults loaded the runtime extracted from the plugin ZIP. Each installed main.js matched SHA-256 `8656150e3bbf33254dee2c8f04a576c7866071bc7775173d237cbed06a26b362`.

@@ -4,6 +4,8 @@
 
 Browser capture opens an editable, vault-checked draft with an optional literal passage. The Open bookmark command searches bookmark properties and note bodies locally.
 
+The release candidate accepts literal percent signs in page URLs and includes a visible Cancel action. A confirmed first capture closes the empty-library welcome screen. Combined note and property edits now commit together. Favicon backoff is recorded once per failed origin request.
+
 ## 0.2.13
 
 - Verify the bundled sample library during builds and reuse its committed bytes.

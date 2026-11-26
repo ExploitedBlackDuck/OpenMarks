@@ -35,15 +35,26 @@ function header(headers: Record<string, string>, name: string): string {
 
 export interface PageMetadata { title: string; description: string; favicon: string; faviconCandidates: string[]; }
 
+class NoPageMetadata extends Error {}
+
+export async function faviconCandidates(url: string, signal?: AbortSignal): Promise<string[]> {
+  try { return (await fetchPageMetadata(url, signal)).faviconCandidates; }
+  catch (error) {
+    if (!(error instanceof NoPageMetadata) || signal?.aborted) throw error;
+    return [new URL('/favicon.ico', url).href];
+  }
+}
+
 export async function fetchPageMetadata(rawUrl: string, signal?: AbortSignal): Promise<PageMetadata> {
   if (!isPublicWebUrl(rawUrl)) throw new Error('For privacy and safety, metadata is only retrieved from public web addresses.');
   const url = new URL(rawUrl);
   const response = await requestAfterPacing(waitForHost(url.href, signal), () => requestUrl({ url: url.href, method: 'GET', headers: { 'User-Agent': 'OpenMarks (Obsidian plugin)', Accept: 'text/html,application/xhtml+xml' }, throw: false }));
   const type = header(response.headers, 'content-type');
   const length = Number(header(response.headers, 'content-length'));
-  if (length > PAGE_LIMIT) throw new Error('Page response exceeds the 1 MB metadata limit.');
+  if (response.status === 404 || response.status === 410) throw new NoPageMetadata(`Page returned HTTP ${response.status}.`);
   if (response.status < 200 || response.status >= 300) throw new Error(`Page returned HTTP ${response.status}.`);
-  if (!type.toLowerCase().includes('text/html') && !type.toLowerCase().includes('application/xhtml')) throw new Error('The address did not return an HTML page.');
+  if (!type.toLowerCase().includes('text/html') && !type.toLowerCase().includes('application/xhtml')) throw new NoPageMetadata('The address did not return an HTML page.');
+  if (length > PAGE_LIMIT) throw new Error('Page response exceeds the 1 MB metadata limit.');
   const html = (await response.text).slice(0, PAGE_LIMIT);
   // Parse into plain data so remote markup cannot create elements or fetch resources.
   const nodes: DefaultTreeAdapterMap['childNode'][] = [...parse(html).childNodes].reverse();

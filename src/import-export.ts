@@ -4,7 +4,7 @@ import type { Bookmark, BookmarkDraft } from './model.ts';
 export interface ImportRow { draft: BookmarkDraft; sourceLine: number; }
 export interface ImportPreview { rows: ImportRow[]; invalid: { sourceLine: number; reason: string }[]; duplicates: { sourceLine: number; url: string; existing?: Bookmark }[]; }
 export interface ExportVaultWriter {
-  createFolder(path: string): Promise<void>;
+  createFolder(path: string): Promise<unknown>;
   create(path: string, data: string): Promise<unknown>;
   adapter?: { exists(path: string): Promise<boolean> };
 }

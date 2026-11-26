@@ -41,7 +41,8 @@ function verifyArchiveVersion(archive, manifestPath, expected) {
   if (found !== expected) throw new Error(`Version mismatch in ${archive}: expected ${expected}, found ${found}`);
 }
 
-const demo = resolve(root, 'demo-vault');
+const demo = resolve(out, '.demo-staging');
+await cp(resolve(root, 'demo-vault'), demo, {recursive:true});
 await rm(resolve(demo, '.obsidian/plugins/openmarks/sample-data.json'), { force: true });
 const marksDir = resolve(demo, '_openmarks/bookmarks');
 const marks = (await readdir(marksDir)).filter((name) => name.endsWith('.md'));
@@ -74,6 +75,7 @@ if (sourcePackageVersion !== version) throw new Error(`Version mismatch in sourc
 const demoZip = `openmarks-demo-vault-${version}.zip`;
 const demoArchive = await zipFrom(demoZip, demo, 'OpenMarks Demo Vault');
 verifyArchiveVersion(demoArchive, 'OpenMarks Demo Vault/.obsidian/plugins/openmarks/manifest.json', version);
+await rm(demo, { recursive: true });
 
 const installer = resolve(out, 'installer'); await mkdir(resolve(installer, 'openmarks'), { recursive: true });
 for (const file of pluginFiles) await cp(resolve(root, file), resolve(installer, 'openmarks', file));

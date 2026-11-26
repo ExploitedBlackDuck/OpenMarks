@@ -4,6 +4,8 @@ export function pickerMatches(items: Bookmark[], query: string) {
   const phrase = query.trim().toLowerCase();
   const terms = phrase.split(/\s+/).filter(Boolean);
   const matches: {item: Bookmark; rank: number; context: string}[] = [];
+  const compare = (a: Bookmark, b: Bookmark) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+  if (!terms.length) return items.slice().sort(compare).map(item => ({item, rank: 5, context: ''}));
   for (const item of items) {
     const title = item.title.toLowerCase();
     const domain = item.domain.toLowerCase();
@@ -21,5 +23,5 @@ export function pickerMatches(items: Bookmark[], query: string) {
     else if (terms.some(t => metadata.includes(t))) rank = 4;
     matches.push({item,rank,context});
   }
-  return matches.sort((a,b) => a.rank-b.rank || a.item.title.localeCompare(b.item.title) || a.item.id.localeCompare(b.item.id));
+  return matches.sort((a,b) => a.rank-b.rank || compare(a.item,b.item));
 }

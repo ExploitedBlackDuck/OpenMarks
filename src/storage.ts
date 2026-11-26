@@ -304,8 +304,19 @@ export class BookmarkStore {
     if (patch.url !== undefined) for (const field of ['domain', 'favicon', 'favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'favicon_failed_attempts'] as const) fields.add(field);
     fields.delete('notes' as MetadataField);
     try {
-      await this.writePatchedProperties(file, next, fields, snapshot.frontmatter);
-      if (Object.prototype.hasOwnProperty.call(patch, 'notes')) await this.replaceBody(file, next.notes, latest.notes);
+      const apply = (fm: Record<string, unknown>) => this.patchProperties(fm, next, fields, snapshot.frontmatter);
+      if (patch.notes !== undefined) {
+        await this.app.vault.process(file, content => {
+          if (frontmatterBody(content) !== latest.notes) throw new BookmarkNoteError('The note body changed while OpenMarks was saving. Your notes were preserved. Reopen the editor and retry.');
+          const fm = frontmatterFrom(content);
+          apply(fm);
+          const header = fields.size ? stringifyYaml(fm).trimEnd() : content.slice(frontmatterBounds(content).start, frontmatterBounds(content).end);
+          const body = next.notes && !next.notes.endsWith('\n') ? next.notes + '\n' : next.notes;
+          return `---\n${header}\n---\n${body}`;
+        });
+      } else {
+        await this.app.fileManager.processFrontMatter(file, apply);
+      }
     } catch (error) {
       await this.loadFile(file);
       throw error;
@@ -322,18 +333,6 @@ export class BookmarkStore {
     if (!(file instanceof TFile)) throw new Error('Bookmark note is missing or was moved outside the OpenMarks folder.');
     await this.app.fileManager.trashFile(file);
     this.removeRecord(id); this.issuesByPath.delete(item.path);
-  }
-
-  private async replaceBody(file: TFile, notes: string, expectedNotes: string): Promise<void> {
-    await this.app.vault.process(file, (content) => {
-      const bounds = frontmatterBounds(content);
-      const close = /\r?\n---(?=\r?\n|$)/g; close.lastIndex = bounds.start;
-      const match = close.exec(content);
-      if (!match) throw new BookmarkNoteError('Bookmark frontmatter changed during the note update.');
-      const currentBody = content.slice(match.index + match[0].length).replace(/^\r?\n/, '').trimStart();
-      if (currentBody !== expectedNotes) throw new BookmarkNoteError('The note body changed while OpenMarks was saving. Your notes were preserved. Reopen the editor and retry.');
-      return `${content.slice(0, match.index + match[0].length)}\n${notes ? `${notes}\n` : ''}`;
-    });
   }
 
   private async loadFile(file: TFile): Promise<Bookmark | null> {
@@ -417,8 +416,7 @@ export class BookmarkStore {
     return candidate;
   }
 
-  private async writePatchedProperties(file: TFile, item: Bookmark, fields: Set<MetadataField>, expected: Record<string, unknown>): Promise<void> {
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
+  private patchProperties(fm: Record<string, unknown>, item: Bookmark, fields: Set<MetadataField>, expected: Record<string, unknown>): void {
       if (fm.type !== 'bookmark') throw new BookmarkNoteError('Bookmark type changed before the update was written.');
       for (const field of fields) {
         if (JSON.stringify(fm[field]) !== JSON.stringify(expected[field])) throw new BookmarkNoteError(`The “${field}” property changed outside OpenMarks while this edit was in progress. Reload and retry your change.`);
@@ -428,7 +426,6 @@ export class BookmarkStore {
         if (value === '' && ['last_opened', 'favicon', 'favicon_source', 'preview_image', 'preview_source'].includes(field)) delete fm[field];
         else fm[field] = value;
       }
-    });
   }
 
   private async ensureFolder(path: string): Promise<void> {

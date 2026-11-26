@@ -7,5 +7,5 @@
     "useDefineForClassFields": true, "lib": ["DOM", "DOM.Iterable", "ES2022"], "skipLibCheck": true,
     "allowImportingTsExtensions": true, "types": []
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts"]
 }

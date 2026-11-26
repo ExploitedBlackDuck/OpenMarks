@@ -39,22 +39,22 @@
   ],
   "version": "0.2.14",
   "startingCommit": "f3b984762e7110d2dc98c1ec64638501384ad989",
-  "mainJsSha256": "8656150e3bbf33254dee2c8f04a576c7866071bc7775173d237cbed06a26b362",
+  "mainJsSha256": "5e174f5a01839bfa7baad9abaed551a9fb702cafe6572b2126ee2f974f779092",
   "nativeEvidence": "NATIVE-VALIDATION.md",
   "testMatrix": [
     {
       "node": "20.19.5",
-      "passed": 95,
+      "passed": 100,
       "failed": 0
     },
     {
       "node": "22.20.0",
-      "passed": 95,
+      "passed": 100,
       "failed": 0
     },
     {
-      "node": "24.22.3",
-      "passed": 95,
+      "node": "24.22.1",
+      "passed": 100,
       "failed": 0
     }
   ],
@@ -62,25 +62,27 @@
     {
       "runtime": "v22.20.0",
       "count": 1000,
-      "pickerMedianMs": 0.4448330000000169,
-      "pickerP95Ms": 0.7057499999999948
+      "pickerMedianMs": 0.5013339999999857,
+      "pickerP95Ms": 0.8005840000000148
     },
     {
       "runtime": "v22.20.0",
       "count": 5000,
-      "pickerMedianMs": 1.3117499999998472,
-      "pickerP95Ms": 3.2288329999996677
+      "pickerMedianMs": 1.5426250000000437,
+      "pickerP95Ms": 3.560041000000183
     },
     {
       "runtime": "v22.20.0",
       "count": 10000,
-      "pickerMedianMs": 2.6305410000004485,
-      "pickerP95Ms": 2.981999999999971
+      "pickerMedianMs": 2.7863330000000133,
+      "pickerP95Ms": 3.955207999999402
     }
   ],
   "nativeFileChecks": {
     "installedRuntimeMatchesInBothVaults": true,
     "wrongVaultAndCancellationSnapshotsIdentical": true,
     "upgradedBookmarkAndPreferencesMatch": true
-  }
+  },
+  "reviewBaseCommit": "f411c4737f292548b33e5a3ba7a7c7b775be0196",
+  "communityScanner": "NOT TESTED"
 }

@@ -49,3 +49,5 @@ Bookmark notes are stored in `_openmarks/bookmarks/`. Cached favicons, optional 
 - HTTP and HTTPS are the only accepted bookmark schemes.
 
 To upgrade 0.2.13, replace only main.js, manifest.json and styles.css, then reload OpenMarks. Keep data.json and your bookmark folder. Copy the vault-specific bookmarklet from Browser capture in settings. Assign the optional Open bookmark shortcut in Hotkeys.
+
+Copy the bookmarklet again after installing this candidate to pick up browser-side title and passage handling. The destination check reads Obsidian’s desktop vault registry asynchronously. If that registry changes format or identifies multiple matching vaults, capture stops. Mobile capture and Windows and Linux handoff remain unverified.

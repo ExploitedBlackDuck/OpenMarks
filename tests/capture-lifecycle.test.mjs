@@ -40,18 +40,27 @@ test('startup gates the picker and capture; creation and real card redraw share 
  });
  view=new DashboardView({},plugin);view.app=app;view.contentEl=document.createElement('div');
  const open=(url,excerpt='kept')=>{
-   const m=new CaptureModal(app,plugin,{url,title:'---',excerpt});m.titleEl=document.createElement('h2');m.contentEl=document.createElement('div');m.onOpen();return m;
+   const m=new CaptureModal(app,plugin,{url,title:'---',excerpt});m.modalEl=document.createElement('div');m.titleEl=document.createElement('h2');m.contentEl=document.createElement('div');m.onOpen();return m;
  };
- const save=function(m){return m.contentEl.querySelector('.mod-cta').onclick();};
+ const save=async m=>{m.contentEl.querySelector('.mod-cta').click();await until(()=>m.closed || !m.contentEl.querySelector('.mod-cta').disabled);};
  const cancel=open('https://example.org/cancel');cancel.close();assert.equal(files.size,0);assert.deepEqual(calls,[]);
  const off=open('https://example.org/off');await save(off);await view.render();assert.equal(off.closed,true);assert.deepEqual(calls,[]);
  await plugin.store.delete(plugin.store.findByUrl('https://example.org/off').id);
+ plugin.automaticFavicons=true;
+ const duplicate=open('https://example.org/dup');
+ const other=open('https://example.org/dup','pending excerpt');
+ plugin.automaticFavicons=false;
+ await save(duplicate);
+ other.contentEl.querySelector('.mod-cta').click();
+ assert.equal(other.contentEl.querySelector('.mod-cta').disabled,true);
+ assert.match(other.contentEl.textContent,/Already saved/);
+ assert.equal(other.contentEl.querySelector('textarea').value,'pending excerpt');
  plugin.automaticFavicons=true;
  const priv=open('http://10.1.2.3/path');await save(priv);
  const pending=open('https://www.python.org/guide#topic');
  const failedCreate=app.vault.create;app.vault.create=async()=>{throw Error('disk full');};await save(pending);assert.ok(!pending.closed);assert.match(pending.contentEl.textContent,/disk full/);assert.equal(pending.contentEl.querySelector('textarea').value,'kept');app.vault.create=failedCreate;
  view.filters={query:'www.python.org'};
- await save(pending);await until(()=>Boolean(releaseMetadata));await view.render();
+ plugin.beginImport();await save(pending);plugin.endImport();await until(()=>Boolean(releaseMetadata));await view.render();
  assert.equal(view.contentEl.querySelectorAll('.openmarks-card').length,1);assert.deepEqual(calls,['https://www.python.org/guide#topic']);releaseMetadata();
  await until(()=>plugin.faviconQueue.state.completed===1);assert.deepEqual(calls,['https://www.python.org/guide#topic','https://www.python.org/icon.png']);
  await view.render();assert.equal(plugin.faviconQueue.state.completed,1);assert.equal(calls.length,2);
@@ -68,7 +77,7 @@ test('a URI received before preferences and layout waits for the loaded index',a
  Platform.isDesktopApp=true;
  const id='0123456789abcdef';
  window.require=name=>({
-   fs:{readFileSync:()=>JSON.stringify({vaults:{[id]:{path:'/vault'}}}),realpathSync:p=>p},
+   'fs/promises':{readFile:()=>JSON.stringify({vaults:{[id]:{path:'/vault'}}}),realpath:async p=>p},
    os:{homedir:()=>'/test'},process:{platform:'darwin'},path:{join:(...parts)=>parts.join('/')}
  }[name]);
  app.vault.getName=()=> 'Same name';app.vault.adapter=Object.assign(new FileSystemAdapter(),{getBasePath:()=>'/vault'});
@@ -79,4 +88,35 @@ test('a URI received before preferences and layout waits for the loaded index',a
  const capture=receive({action:'openmarks-capture',vault:id,['capture.'+new URLSearchParams({target:id,url:'https://example.org/',title:'test',excerpt:'text'}).toString()]:'1'});
  assert.equal(shown.length,0);loadPrefs(null);await startup;assert.equal(shown.length,0);layout();await capture;
  assert.equal(shown.length,2);assert.ok(shown[1] instanceof CaptureModal);assert.equal(plugin.faviconPrivacyChoice,false);assert.equal(plugin.store.all().length,0);
+ plugin.saveData=async()=>{};
+ const saved=await plugin.store.create({url:'https://example.org/'});
+ await plugin.afterCapture(saved);
+ assert.equal(shown[0].closed,true);assert.equal(plugin.onboardingCompleted,true);
+ assert.equal(plugin.automaticFavicons,false);assert.equal(plugin.faviconPrivacyChoice,false);
+});
+
+test('three bookmarks on one failing origin record one backoff and one timer',async t=>{
+ const plugin=new Plugin();plugin.automaticFavicons=true;
+ const items=['a','b','c'].map(id=>({id,url:'https://example.org/'+id,favicon:''}));
+ plugin.store={get:id=>items.find(item=>item.id===id)};
+ plugin.app={vault:{getAbstractFileByPath:()=>null}};
+ let attempts=0,timers=0;
+ plugin.scheduleFaviconRetry=()=>timers++;
+ plugin.resolveOriginFavicon=async()=>{attempts++;await wait();throw Error('offline');};
+ t.after(()=>plugin.onunload());
+ await Promise.all(items.map(item=>assert.rejects(plugin.retrieveFavicon(item,new AbortController().signal,false))));
+ assert.equal(attempts,1);assert.equal(timers,1);assert.equal(plugin.faviconRecord(items[0]).failures,1);
+});
+
+test('manual refresh only forces jobs from that invocation',async t=>{
+ const plugin=new Plugin();const file={id:'manual',url:'https://one.example.org/'};
+ const later={id:'later',url:'https://two.example.org/'};
+ plugin.app={workspace:{getLeavesOfType:()=>[]},vault:{getAbstractFileByPath:()=>null}};
+ plugin.store={all:()=>[file],get:id=>id===file.id?file:later};
+ plugin.automaticFavicons=true;
+ const seen=[];plugin.retrieveFavicon=async(item,signal,manual)=>{seen.push([item.id,manual]);};
+ plugin.createFaviconQueue();t.after(()=>plugin.onunload());
+ await plugin.refreshAllFavicons();await until(()=>seen.length===1);
+ plugin.enqueueFavicons([later]);await until(()=>seen.length===2);
+ assert.deepEqual(seen,[['manual',true],['later',false]]);
 });

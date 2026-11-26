@@ -113,15 +113,18 @@ test('editing a bookmark preserves a note-body change made while the editor was 
   assert.doesNotMatch(file.content, /Stale dialog text/);
 });
 
-test('a note-body edit between the metadata write and body write is preserved', async () => {
-  const { app, files, setBeforeProcessFrontMatter } = fakeApp(); const store = new BookmarkStore(app);
+test('a note-body edit during a combined update is preserved', async () => {
+  const { app, files } = fakeApp(); const store = new BookmarkStore(app);
   const item = await store.create({ url: 'https://notes-race.example', notes: 'Original body' });
   const file = files.get(item.path);
-  setBeforeProcessFrontMatter(async (target) => {
+  const process = app.vault.process;
+  app.vault.process = async (target, edit) => {
     target.content = target.content.replace('Original body', 'Concurrent external body');
-  });
+    return process(target, edit);
+  };
 
   await assert.rejects(store.update(item.id, { title: 'New title', notes: 'OpenMarks body' }), /note body changed while OpenMarks was saving/);
+  assert.equal(store.get(item.id).title, item.title);
   assert.match(file.content, /Concurrent external body/);
   assert.doesNotMatch(file.content, /OpenMarks body/);
   assert.equal(store.get(item.id).notes.trimEnd(), 'Concurrent external body');
@@ -317,4 +320,12 @@ test('confirmed capture races, write retry and restart retain exact fenced excer
  assert.equal(first.status,'fulfilled');assert.equal(second.status,'rejected');assert.equal(third.status,'fulfilled');assert.equal(files.size,2);
  const restarted=new BookmarkStore(app);await restarted.load();const hit=pickerMatches(restarted.all(),'unique ice shelf')[0].item;
  assert.equal(hit.title,'---');assert.equal(hit.url,draft.url);assert.equal(hit.notes,draft.notes+'\n');assert.ok(files.get(hit.path).content.endsWith(draft.notes+'\n'));
+});
+
+test('repeated edits preserve the number of trailing newlines',async()=>{
+ const {app,files}=fakeApp();const store=new BookmarkStore(app);
+ const first=await store.create({url:'https://example.org/body',notes:'body'});
+ const original=files.get(first.path).content;
+ for(let i=0;i<3;i++){const item=store.get(first.id);await store.update(item.id,{notes:item.notes},item.notes);}
+ assert.equal(files.get(first.path).content,original);
 });

@@ -97,5 +97,5 @@ try {
 } catch (err) { console.error(err.message); failed=true; }
 result.push(['Native Obsidian application','NOT TESTED']);
 console.table(result);
-fs.writeFileSync(resolve(root,'RELEASE-VALIDATION.json'),JSON.stringify({result},null,2)+'\n');
+fs.writeFileSync(resolve(root,'RELEASE-VALIDATION.json'),JSON.stringify({...JSON.parse(fs.readFileSync(resolve(root,'RELEASE-VALIDATION.json'),'utf8')),result},null,2)+'\n');
 process.exitCode=failed?1:result.some(row=>row[1]==='NOT TESTED')?2:0;

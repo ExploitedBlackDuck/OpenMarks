@@ -2,19 +2,20 @@ import esbuild from '../node_modules/esbuild/lib/main.js';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import { searchBookmarks } from '../src/model.ts';
-import { pickerMatches } from '../src/picker.ts';
-import { previewImport } from '../src/import-export.ts';
 import { TFile, TFolder } from '../tests/obsidian-mock.mjs';
 
 await mkdir('.test-build', { recursive: true });
 await esbuild.build({
-  entryPoints: ['src/storage.ts'], bundle: true, platform: 'node', format: 'esm', outfile: '.test-build/storage.mjs',
+  entryPoints: ['storage','model','picker','import-export'].map(name => 'src/'+name+'.ts'), bundle: true, platform: 'node', format: 'esm', outdir: '.test-build', outExtension: {'.js':'.mjs'},
   plugins: [{ name: 'obsidian-test-api', setup(build) {
     build.onResolve({ filter: /^obsidian$/ }, () => ({ path: resolve('tests/obsidian-mock.mjs'), external: true }));
   } }],
 });
 const { BookmarkStore } = await import('../.test-build/storage.mjs');
+
+const { searchBookmarks } = await import('../.test-build/model.mjs');
+const { pickerMatches } = await import('../.test-build/picker.mjs');
+const { previewImport } = await import('../.test-build/import-export.mjs');
 
 function benchmarkApp() {
   const files = new Map(); const folders = new Set();

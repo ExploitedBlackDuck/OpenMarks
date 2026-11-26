@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setRequestUrlHandler } from './obsidian-mock.mjs';
-import { downloadFavicon, fetchPageMetadata, requestAfterPacing } from '../.test-build/metadata.mjs';
+import { downloadFavicon, faviconCandidates, fetchPageMetadata, requestAfterPacing } from '../.test-build/metadata.mjs';
 
 globalThis.window ??= globalThis;
 const iconBytes = new TextEncoder().encode('12345678icon').buffer;
@@ -89,4 +89,14 @@ test('metadata parses as data without a DOM or subresource requests', async () =
   assert.equal(result.description, "Publisher's guide");
   assert.equal(result.favicon, 'https://metadata.example/icon.png');
   assert.deepEqual(requests, [url]);
+});
+
+test('favicon discovery falls back for non-HTML or missing pages and respects refusal',async()=>{
+ for(const [host,status,type] of [['pdf',200,'application/pdf'],['missing',404,'text/html']]){
+  setRequestUrlHandler(async()=>({status,headers:{'content-type':type}}));
+  const origin='https://'+host+'.example.org';
+  assert.deepEqual(await faviconCandidates(origin+'/page'),[origin+'/favicon.ico']);
+ }
+ setRequestUrlHandler(async()=>({status:429,headers:{}}));
+ await assert.rejects(faviconCandidates('https://limit.example.org/page'),/429/);
 });

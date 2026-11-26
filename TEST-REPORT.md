@@ -1,5 +1,28 @@
 # OpenMarks 0.2.14 release candidate
 
+By LanternSquid. November 26, 2026.
+
+## Revised candidate
+
+The review fixes start at commit `f411c4737f292548b33e5a3ba7a7c7b775be0196`. The development branch originally started at `f3b984762e7110d2dc98c1ec64638501384ad989`.
+
+**PASS** on Node 20.19.5, 22.20.0 and 24.22.1. Each passed 100 tests, official SDK type checking and the production build. All three produced the same main.js SHA-256, `5e174f5a01839bfa7baad9abaed551a9fb702cafe6572b2126ee2f974f779092`. The offline declaration check, DOM fixture, disk-backed lifecycle, three-file installation, installer and four archive checks passed. The package includes 100 demo bookmarks. The harness labels its own native row NOT TESTED. Separate application observations appear in NATIVE-VALIDATION.md.
+
+On Node 22.20.0, 20 timed picker searches after warm-up had the following results. Timings include local lookup, eligibility, sorting and context generation.
+
+| Bookmarks | Median | p95 |
+| ---: | ---: | ---: |
+| 1,000 | 0.50 ms | 0.80 ms |
+| 5,000 | 1.54 ms | 3.56 ms |
+| 10,000 | 2.79 ms | 3.96 ms |
+
+The revised suite covers literal percent signs, malformed wire encoding, long titles, selected page breaks, duplicate confirmation, onboarding and consent, capture during import, origin backoff, manual versus automatic jobs, non-HTML favicon fallback and atomic metadata and body edits. The standard build excludes ambient test declarations.
+
+**NOT TESTED** for the Community scanner. The named scanner was unavailable locally and the npm registry could not be reached. Windows, Linux and mobile handoff remain unverified. Native testing of this revision used a vault reload. Full application quit and relaunch with Brave explicitly offline was last tested on the earlier bundle.
+
+## Previous candidate evidence
+
+
 By LanternSquid. Desktop qualification completed November 25, 2026.
 
 **PASS.** Brave captured a selection from an offline tab into the intended vault. After a full Obsidian restart, an excerpt-only search found the bookmark. Enter opened the saved URL once.

@@ -7,9 +7,9 @@ const prefix = 'obsidian://openmarks-capture?';
 export function makeBookmarklet(target: string): string {
   if (!target || target.length > 256) throw new Error('The destination identifier is unavailable or too long.');
   // Encode the complete script for the javascript: URL, including literal percent signs.
-  const script = `(()=>{try{const target=${JSON.stringify(target)},url=location.href,title=document.title,excerpt=String(window.getSelection()||'');
+  const script = `(()=>{try{const target=${JSON.stringify(target)},url=location.href,title=document.title.replace(/[\\t\\n\\r\\f\\v]+/g,' ').slice(0,${captureLimits.title}).replace(/[\\uD800-\\uDBFF]$/u,''),excerpt=String(window.getSelection()||'').replace(/[\\f\\v]/g,'\\n');
 if(!/^https?:\\/\\//i.test(url))throw Error('Choose an HTTP or HTTPS page.');
-if(url.length>${captureLimits.url}||title.length>${captureLimits.title})throw Error('The page URL or title exceeds the capture limit.');
+if(url.length>${captureLimits.url})throw Error('The page URL exceeds the capture limit.');
 if(excerpt.length>${captureLimits.excerpt})throw Error('Select a shorter passage before capturing.');
 const payload=new URLSearchParams({target,url,title,excerpt}).toString();
 const uri=${JSON.stringify(prefix)}+'vault='+encodeURIComponent(target)+'&'+encodeURIComponent('capture.'+payload)+'=1';
@@ -22,7 +22,7 @@ export function validateCapture(draft: Capture): string {
   const {url, title, excerpt} = draft;
   if (url.length > captureLimits.url || title.length > captureLimits.title || excerpt.length > captureLimits.excerpt)
     throw new Error('The capture exceeds the URL, title, or excerpt limit.');
-  if (!/^https?:\/\/[^/?#\\\s]/i.test(url) || /[\s\\\x00-\x1f\x7f]/u.test(url) || /%(?![\da-f]{2})/i.test(url) || /@/.test(url.split('://')[1]?.split(/[/?#]/)[0] ?? ''))
+  if (!/^https?:\/\/[^/?#\\\s]/i.test(url) || /[\s\\\x00-\x1f\x7f]/u.test(url) || /@/.test(url.split('://')[1]?.split(/[/?#]/)[0] ?? ''))
     throw new Error('Enter an explicit HTTP or HTTPS URL without credentials.');
   if (/[\x00-\x1f\x7f]/u.test(title) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(excerpt)) throw new Error('The capture contains unsupported control characters.');
   return normalizeUrl(url);
