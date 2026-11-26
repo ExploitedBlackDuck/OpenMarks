@@ -11,7 +11,7 @@ const pluginFiles = ['main.js', 'manifest.json', 'styles.css'];
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
-async function zipFrom(name, source, archiveRoot, ignore = () => false) {
+async function zipFrom(name, source, archiveRoot, ignore = () => false, prepare) {
   const staging = resolve(out, `.stage-${name}`);
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
@@ -24,6 +24,7 @@ async function zipFrom(name, source, archiveRoot, ignore = () => false) {
     }
   }
   await copyTree(source, resolve(staging, archiveRoot));
+  if (prepare) await prepare(resolve(staging, archiveRoot));
   const archive = resolve(out, name);
   const packed = spawnSync('zip', ['-qr', archive, archiveRoot], { cwd: staging, stdio: 'inherit' });
   if (packed.status !== 0) throw new Error(`Could not create ${name}`);
@@ -68,7 +69,8 @@ verifyArchiveVersion(pluginZip, 'openmarks/manifest.json', version);
 console.log(`Verified ${pluginZip}`);
 
 const sourceZip = `openmarks-source-${version}.zip`;
-const sourceArchive = await zipFrom(sourceZip, root, 'openmarks-source', (name, parent) => name === 'node_modules' || name === '.git' || name === '.test-build' || name === 'release' || (parent === root && name.endsWith('.zip')));
+const sourceArchive = await zipFrom(sourceZip, root, 'openmarks-source', (name, parent) => name === 'node_modules' || name === '.git' || name === '.test-build' || name === 'release' || (parent === root && name.endsWith('.zip')),
+  stage => cp(demo, resolve(stage, 'demo-vault'), {recursive:true}));
 verifyArchiveVersion(sourceArchive, 'openmarks-source/manifest.json', version);
 const sourcePackageVersion = JSON.parse(spawnSync('unzip', ['-p', sourceArchive, 'openmarks-source/package.json'], { encoding: 'utf8' }).stdout).version;
 if (sourcePackageVersion !== version) throw new Error(`Version mismatch in source archive package.json: expected ${version}, found ${sourcePackageVersion}`);

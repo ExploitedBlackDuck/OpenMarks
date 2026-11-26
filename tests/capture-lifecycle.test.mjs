@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {Plugin,DashboardView,CaptureModal} from '../.test-build/application.mjs';
+import {Plugin,DashboardView,CaptureModal,registeredVaultId} from '../.test-build/application.mjs';
 import {fakeApp} from './vault-fixture.mjs';
 import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler} from './obsidian-mock.mjs';
 
@@ -13,8 +13,13 @@ Object.assign(HTMLElement.prototype,{
   empty(){this.replaceChildren();},addClass(cls){this.classList.add(cls);},setText(text){this.textContent=text;}
 });
 Object.defineProperty(HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.getAttribute('value');},set(v){this.setAttribute('value',v);}});
-Setting.prototype.setName=function(){this.controlEl=this.container.createDiv();return this;};
-Setting.prototype.addText=Setting.prototype.addTextArea=function(fn){const control={setValue(){return this;},onChange(){return this;}};fn(control);return this;};
+Setting.prototype.setName=function(label){this.controlEl=this.container.createDiv();this.label=label;return this;};
+Setting.prototype.addTextArea=function(fn){const control={setValue(){return this;},onChange(){return this;}};fn(control);return this;};
+Setting.prototype.addText=function(fn){
+ const input=this.controlEl.createEl('input',{attr:{'aria-label':this.label}});
+ fn({setValue(value){input.value=value;return this;},onChange(change){input.addEventListener('input',()=>change(input.value));return this;}});
+ return this;
+};
 Modal.prototype.close=function(){this.closed=true;};
 const wait=()=>new Promise(r=>setTimeout(r,2));
 async function until(check){for(let i=0;i<1500;i++){if(check())return;await wait();}assert.fail('Fixture timed out');}
@@ -44,7 +49,10 @@ test('startup gates the picker and capture; creation and real card redraw share 
  };
  const save=async m=>{m.contentEl.querySelector('.mod-cta').click();await until(()=>m.closed || !m.contentEl.querySelector('.mod-cta').disabled);};
  const cancel=open('https://example.org/cancel');cancel.close();assert.equal(files.size,0);assert.deepEqual(calls,[]);
- const off=open('https://example.org/off');await save(off);await view.render();assert.equal(off.closed,true);assert.deepEqual(calls,[]);
+ const off=open('https://example.org/before-edit');
+ const edited=off.contentEl.querySelector('input[aria-label="URL"]');
+ edited.value='\t https://example.org/off\u00a0';edited.dispatchEvent(new document.defaultView.Event('input'));
+ await save(off);await view.render();assert.equal(off.closed,true);assert.deepEqual(calls,[]);
  await plugin.store.delete(plugin.store.findByUrl('https://example.org/off').id);
  plugin.automaticFavicons=true;
  const duplicate=open('https://example.org/dup');
@@ -119,4 +127,46 @@ test('manual refresh only forces jobs from that invocation',async t=>{
  await plugin.refreshAllFavicons();await until(()=>seen.length===1);
  plugin.enqueueFavicons([later]);await until(()=>seen.length===2);
  assert.deepEqual(seen,[['manual',true],['later',false]]);
+});
+
+test('queued waves share one origin backoff and retry surviving sibling bookmarks',async t=>{
+ const plugin=new Plugin();plugin.automaticFavicons=true;
+ const items=Array.from({length:7},(_,i)=>({id:String(i),url:'https://example.org/'+i,favicon:''}));
+ const origin='https://example.org';
+ plugin.store={all:()=>items,get:id=>items.find(item=>item.id===id)};
+ plugin.app={workspace:{getLeavesOfType:()=>[]},vault:{getAbstractFileByPath:()=>null}};
+ let attempts=0,retry;
+ const originalTimer=window.setTimeout;
+ t.mock.method(window,'setTimeout',(fn,ms,...args)=>{
+   if(ms>3500000){retry=fn;return 42;}
+   return originalTimer(fn,ms,...args);
+ });
+ plugin.resolveOriginFavicon=async()=>{attempts++;await wait();throw Error('offline');};
+ plugin.createFaviconQueue();t.after(()=>plugin.onunload());
+ plugin.enqueueFavicons(items);
+ await until(()=>plugin.faviconQueue.state.completed+plugin.faviconQueue.state.failed===7);
+ assert.equal(attempts,1);assert.equal(plugin.faviconCacheIndex[origin].failures,1);
+ assert.equal(plugin.faviconRetryTimers.size,1);
+ items.shift();plugin.faviconCacheIndex[origin].retryAt=new Date(0).toISOString();
+ let retried;plugin.enqueueFavicons=marks=>{retried=marks.map(m=>m.id);};
+ retry();assert.deepEqual(retried,['1','2','3','4','5','6']);
+});
+
+test('a hanging or unreadable registry alias cannot authorize capture',async t=>{
+ t.mock.method(window,'setTimeout',fn=>setImmediate(fn));
+ const id='0123456789abcdef'; const other='123456789abcdef0';
+ const adapter=Object.assign(new FileSystemAdapter(),{getBasePath:()=>'/vault'});
+ const {app}=fakeApp();app.vault.adapter=adapter;Platform.isDesktopApp=true;
+ let alias=()=>new Promise(()=>{});
+ window.require=name=>({
+  'fs/promises':{readFile:async()=>JSON.stringify({vaults:{[id]:{path:'/vault'},[other]:{path:'/alias'}}}),realpath:p=>p==='/alias'?alias():Promise.resolve(p)},
+  os:{homedir:()=>'/test'},process:{platform:'darwin'},path:{join:(...parts)=>parts.join('/')}
+ }[name]);
+ t.after(()=>{Platform.isDesktopApp=false;delete window.require;});
+ assert.equal(await registeredVaultId(app),null);
+ alias=async()=>{throw Object.assign(Error('unreadable'),{code:'EACCES'});};
+ assert.equal(await registeredVaultId(app),null);
+ alias=async()=>'/vault';assert.equal(await registeredVaultId(app),null);
+ alias=async()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});};
+ assert.equal(await registeredVaultId(app),id);
 });

@@ -39,22 +39,22 @@
   ],
   "version": "0.2.14",
   "startingCommit": "f3b984762e7110d2dc98c1ec64638501384ad989",
-  "mainJsSha256": "5e174f5a01839bfa7baad9abaed551a9fb702cafe6572b2126ee2f974f779092",
+  "mainJsSha256": "8a81fba50923d362ecd92f0610e6fccc27925c9f4d3ac260ea02cdc003fc57ff",
   "nativeEvidence": "NATIVE-VALIDATION.md",
   "testMatrix": [
     {
       "node": "20.19.5",
-      "passed": 100,
+      "passed": 103,
       "failed": 0
     },
     {
       "node": "22.20.0",
-      "passed": 100,
+      "passed": 103,
       "failed": 0
     },
     {
       "node": "24.22.1",
-      "passed": 100,
+      "passed": 103,
       "failed": 0
     }
   ],
@@ -62,20 +62,20 @@
     {
       "runtime": "v22.20.0",
       "count": 1000,
-      "pickerMedianMs": 0.5013339999999857,
-      "pickerP95Ms": 0.8005840000000148
+      "pickerMedianMs": 0.43912499999999,
+      "pickerP95Ms": 0.612290999999999
     },
     {
       "runtime": "v22.20.0",
       "count": 5000,
-      "pickerMedianMs": 1.5426250000000437,
-      "pickerP95Ms": 3.560041000000183
+      "pickerMedianMs": 1.31899999999996,
+      "pickerP95Ms": 2.540291999999681
     },
     {
       "runtime": "v22.20.0",
       "count": 10000,
-      "pickerMedianMs": 2.7863330000000133,
-      "pickerP95Ms": 3.955207999999402
+      "pickerMedianMs": 2.8379580000000715,
+      "pickerP95Ms": 3.413249999999607
     }
   ],
   "nativeFileChecks": {
@@ -83,6 +83,10 @@
     "wrongVaultAndCancellationSnapshotsIdentical": true,
     "upgradedBookmarkAndPreferencesMatch": true
   },
-  "reviewBaseCommit": "f411c4737f292548b33e5a3ba7a7c7b775be0196",
-  "communityScanner": "NOT TESTED"
+  "reviewBaseCommit": "6c6d80fe94c55138302c6a42ebbcafca8e377d99",
+  "communityScanner": "NOT TESTED",
+  "minimumAppVersion": "1.7.2",
+  "historicalMinimumRuntime": "NOT TESTED",
+  "fullProcessRestart": "NOT TESTED",
+  "braveOfflineCapture": "PASS"
 }

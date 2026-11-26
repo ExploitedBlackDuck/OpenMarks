@@ -75,3 +75,10 @@ test('arbitrary tag values containing slashes stay tags, while legacy OpenMarks 
   assert.equal(legacy.collection, 'Work/Research');
   assert.deepEqual(legacy.tags, ['reference']);
 });
+
+test('an empty folder cannot take the following folder’s sibling list',()=>{
+ const folder=name=>element('DT',{children:[element('H3',{textContent:name})]});
+ const link=element('A',{textContent:'Example',attributes:{href:'https://example.org/'}});
+ setDocument(element('DL',{children:[folder('Empty'),folder('Full'),element('DL',{children:[element('DT',{children:[link]})]})]}));
+ const rows=parseBookmarkHtml('');assert.deepEqual(rows.map(r=>r.draft.collection),['Full']);
+});

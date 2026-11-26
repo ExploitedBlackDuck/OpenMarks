@@ -42,10 +42,10 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   private deferredFavicons = new DeferredFaviconSet();
   private importInProgress = false;
   private importRefreshPending = false;
-  private faviconRetryTimers = new Set<ReturnType<typeof window.setTimeout>>();
+  private faviconRetryTimers = new Map<string, ReturnType<typeof window.setTimeout>>();
   private refreshScheduler!: RefreshScheduler;
   get isImporting(): boolean { return this.importInProgress; }
-  onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); for (const timer of this.faviconRetryTimers) window.clearTimeout(timer); this.faviconRetryTimers.clear(); void this.faviconCacheWriter?.stopAndFlush(); }
+  onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); for (const timer of this.faviconRetryTimers.values()) window.clearTimeout(timer); this.faviconRetryTimers.clear(); void this.faviconCacheWriter?.stopAndFlush(); }
   async onload(): Promise<void> {
     void this.initialization.catch(() => {});
     this.registerObsidianProtocolHandler('openmarks-capture', async data => {
@@ -276,6 +276,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
       this.updateFaviconUi(this.store.get(current.id) ?? current);
       return;
     }
+    if (!manual && !shouldFetchFavicon(cachePolicy, Boolean(cachedFile), Date.now(), this.faviconRefreshDays)) return;
     let request = this.originFaviconRequests.get(origin);
     try {
       const prior = this.originFaviconResults.get(origin);
@@ -289,7 +290,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
             if (!signal.aborted) {
               const failures = this.faviconRecord(current).failures + 1;
               await this.updateFaviconRecord(current, { failures, retryAt: faviconRetryAt(failures, Date.now()) });
-              this.scheduleFaviconRetry(current.id);
+              this.scheduleFaviconRetry(origin);
             }
             throw error;
           }
@@ -314,18 +315,23 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     }
   }
 
-  private scheduleFaviconRetry(id: string): void {
-    const item = this.store.get(id); if (!item) return;
-    const retryAt = this.faviconRecord(item).retryAt; if (!retryAt) return;
-    const remaining = Date.parse(retryAt) - Date.now();
+  private scheduleFaviconRetry(origin: string): void {
+    const previous = this.faviconRetryTimers.get(origin);
+    if (previous !== undefined) window.clearTimeout(previous);
+    const remaining = Date.parse(this.faviconCacheIndex[origin]?.retryAt) - Date.now();
+    if (!Number.isFinite(remaining)) {
+      this.faviconRetryTimers.delete(origin);
+      return;
+    }
     const timer = window.setTimeout(() => {
-      this.faviconRetryTimers.delete(timer);
-      const latest = this.store.get(id);
-      if (!latest || !this.automaticFavicons) return;
-      if (Date.parse(this.faviconRecord(latest).retryAt) > Date.now()) this.scheduleFaviconRetry(id);
-      else this.enqueueFavicons([latest]);
+      this.faviconRetryTimers.delete(origin);
+      if (!this.automaticFavicons) return;
+      const retryAt = Date.parse(this.faviconCacheIndex[origin]?.retryAt);
+      if (!Number.isFinite(retryAt)) return;
+      if (retryAt > Date.now()) this.scheduleFaviconRetry(origin);
+      else this.enqueueFavicons(this.store.all().filter(item => faviconOrigin(item.url) === origin));
     }, Math.max(0, Math.min(remaining, 2_147_000_000)));
-    this.faviconRetryTimers.add(timer);
+    this.faviconRetryTimers.set(origin, timer);
   }
 
   private async resolveOriginFavicon(item: Bookmark, signal: AbortSignal): Promise<{ result: FaviconDownload; source: string }> {
@@ -507,12 +513,12 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   }
 
   private async openDashboard(): Promise<void> {
-    const leaf = this.app.workspace.getLeaf('tab'); await leaf.setViewState({ type: DASHBOARD_VIEW, active: true }); this.app.workspace.revealLeaf(leaf);
+    const leaf = this.app.workspace.getLeaf('tab'); await leaf.setViewState({ type: DASHBOARD_VIEW, active: true }); await this.app.workspace.revealLeaf(leaf);
   }
 
   private async openSidebar(): Promise<void> {
     const leaf = this.app.workspace.getRightLeaf(false); if (!leaf) return;
-    await leaf.setViewState({ type: SIDEBAR_VIEW, active: true }); this.app.workspace.revealLeaf(leaf);
+    await leaf.setViewState({ type: SIDEBAR_VIEW, active: true }); await this.app.workspace.revealLeaf(leaf);
   }
 
   private async saveClipboardUrl(): Promise<void> {

@@ -1,5 +1,19 @@
 # OpenMarks 0.2.14 native validation
 
+## Final review iteration, November 26
+
+By LanternSquid. Both disposable vaults received the plugin ZIP runtime with main.js SHA-256 `8a81fba50923d362ecd92f0610e6fccc27925c9f4d3ac260ea02cdc003fc57ff`. The native app reported Obsidian 1.15.1.
+
+**PASS** for offline browser handoff. Brave’s Network panel showed the Offline preset on the source tab. With B focused, A’s bookmarklet copied from Settings opened the draft in Paul's Vault & Research. The draft showed the URL ending in `#rc-final-nov26` and the selected French paragraph. After Save and vault reload, the local picker found the passage by “autorisation préalable”. Escape restored focus to the ordinary Start note. The browser network setting was restored and the temporary bookmark was removed.
+
+**PASS** for wrong-vault prevention and cancellation. A native URI delivered to B with A’s target produced a stop notice. A correctly targeted draft in B was cancelled. File inventory, SHA-256 and modification-time snapshots across both vaults were identical apart from excluded workspace layout files.
+
+**PASS** for upgrading the disposable 0.2.13 vault. The standalone picker appeared after replacing only the three runtime files and reloading. Existing bookmark notes and the settings file, including retrieval consent, retained their hashes.
+
+**NOT TESTED** for full process quit and relaunch on this bundle. An isolated process launch exited with status 134. Other vault windows were open in the shared session. Its vault reload is recorded separately. The earlier native reports identify their own bundle hashes. Windows, Linux and mobile handoff remain unverified.
+
+## Earlier candidate records
+
 By LanternSquid. November 26, 2026.
 
 ## Revised runtime

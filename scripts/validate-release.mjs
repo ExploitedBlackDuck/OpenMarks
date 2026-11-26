@@ -39,8 +39,23 @@ try {
       run(binary,['--test',...fs.readdirSync(join(project,'tests')).filter(n=>n.endsWith('.test.mjs')).map(n=>'tests/'+n)]);
     });
   }
-  await check('Package, version and archive checks', () => run(process.execPath,['scripts/package-release.mjs']));
   const version = JSON.parse(fs.readFileSync(join(project,'manifest.json'))).version;
+  await check('Package, version and archive checks', () => {
+    // Simulate a stale demo checkout in the disposable copy.
+    const demoRuntime = '.obsidian/plugins/openmarks';
+    fs.writeFileSync(join(project,'demo-vault',demoRuntime,'main.js'),'stale demo fixture');
+    run(process.execPath,['scripts/package-release.mjs']);
+    for (const [name, prefix] of [
+      ['source', 'openmarks-source/demo-vault/'],
+      ['demo-vault', 'OpenMarks Demo Vault/'],
+    ]) {
+      const zip = join(project,'release',`openmarks-${name}-${version}.zip`);
+      for (const file of ['main.js','manifest.json','styles.css']) {
+        const bytes = execFileSync('unzip',['-p',zip,prefix+demoRuntime+'/'+file]);
+        assert.deepEqual(bytes,fs.readFileSync(join(project,file)));
+      }
+    }
+  });
   const archive = join(project,'release','openmarks-macos-installer-'+version+'.zip');
   fs.mkdirSync(join(vault,'.obsidian'), {recursive:true});
   await check('Install from macOS installer archive', () => {

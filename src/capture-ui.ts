@@ -16,7 +16,7 @@ export class CaptureModal extends Modal {
     let saving = false;
     const addText = (label: string, value: string, change: (value:string)=>void) => new Setting(contentEl).setName(label).addText(t=>t.setValue(value).onChange(change));
     addText('Title',draft.title,v=>draft.title=v);
-    addText('URL',draft.url,v=>{draft.url=v.replace(/^ +| +$/g, ''); duplicate();});
+    addText('URL',draft.url,v=>{draft.url=v.trim(); duplicate();});
     addText('Collection',collection,v=>collection=v);
     const passage = contentEl.createEl('label',{text:'Captured excerpt',cls:'openmarks-capture-excerpt'}).createEl('textarea');
     passage.value=draft.excerpt; passage.rows=5;

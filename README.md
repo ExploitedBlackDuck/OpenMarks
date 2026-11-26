@@ -44,7 +44,7 @@ Bookmarks, notes, cached icons, and any existing cached previews remain in the O
 
 Requires Node.js 20 or newer and npm.
 
-The plugin requires Obsidian 1.1.0 or newer for the metadata APIs used to update bookmark properties safely.
+The plugin requires Obsidian 1.7.2 or newer for its workspace and bookmark file APIs.
 
 ```sh
 npm install

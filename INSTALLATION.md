@@ -2,7 +2,7 @@
 
 By LanternSquid.
 
-Requires Obsidian 1.1.0 or newer.
+Requires Obsidian 1.7.2 or newer.
 
 ## Try the isolated demo vault
 

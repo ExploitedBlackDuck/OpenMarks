@@ -18,13 +18,22 @@ location.href=uri;}catch(e){alert('OpenMarks: '+e.message);}})()`;
   return 'javascript:' + encodeURIComponent(script);
 }
 
+function hasControl(value: string, multiline = false): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (multiline && (code === 9 || code === 10 || code === 13)) continue;
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 export function validateCapture(draft: Capture): string {
   const {url, title, excerpt} = draft;
   if (url.length > captureLimits.url || title.length > captureLimits.title || excerpt.length > captureLimits.excerpt)
     throw new Error('The capture exceeds the URL, title, or excerpt limit.');
-  if (!/^https?:\/\/[^/?#\\\s]/i.test(url) || /[\s\\\x00-\x1f\x7f]/u.test(url) || /@/.test(url.split('://')[1]?.split(/[/?#]/)[0] ?? ''))
+  if (!/^https?:\/\/[^/?#\\\s]/i.test(url) || /[\s\\]/u.test(url) || hasControl(url) || /@/.test(url.split('://')[1]?.split(/[/?#]/)[0] ?? ''))
     throw new Error('Enter an explicit HTTP or HTTPS URL without credentials.');
-  if (/[\x00-\x1f\x7f]/u.test(title) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(excerpt)) throw new Error('The capture contains unsupported control characters.');
+  if (hasControl(title) || hasControl(excerpt, true)) throw new Error('The capture contains unsupported control characters.');
   return normalizeUrl(url);
 }
 

@@ -6,6 +6,8 @@ Browser capture opens an editable, vault-checked draft with an optional literal 
 
 The release candidate accepts literal percent signs in page URLs and includes a visible Cancel action. A confirmed first capture closes the empty-library welcome screen. Combined note and property edits now commit together. Favicon backoff is recorded once per failed origin request.
 
+OpenMarks now requires Obsidian 1.7.2. Queued automatic jobs honor origin backoff, and remaining bookmarks can retry if the first bookmark is deleted. Vault lookup stops if it cannot establish a unique destination within three seconds.
+
 ## 0.2.13
 
 - Verify the bundled sample library during builds and reuse its committed bytes.

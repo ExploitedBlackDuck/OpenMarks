@@ -1,5 +1,19 @@
 # OpenMarks 0.2.14 release candidate
 
+## Final review iteration, November 26
+
+By LanternSquid. Base commit `6c6d80fe94c55138302c6a42ebbcafca8e377d99`. The release branch started at `f3b984762e7110d2dc98c1ec64638501384ad989`.
+
+**PASS** on Node 20.19.5, 22.20.0 and 24.22.1. Each runtime passed all 103 tests and the production SDK type check. Each production build produced SHA-256 `8a81fba50923d362ecd92f0610e6fccc27925c9f4d3ac260ea02cdc003fc57ff`. The offline declaration check, staged package validation, three-file installation and disk-backed lifecycle checks passed. The release harness seeds an intentionally stale demo bundle in its disposable checkout and verifies all three runtime files inside both the source and demo archives.
+
+The seven-bookmark failure test spans three worker batches. It verifies a single attempted download, failure increment and origin timer. Removing the first bookmark still leaves the other six eligible when the timer expires. Additional coverage exercises a stalled registry entry, an inaccessible path, duplicate aliases, a definitively missing vault, pasted URL whitespace and an empty import folder preceding another folder.
+
+The manifest floor is 1.7.2. The installed official SDK dates the directly used workspace reveal signature to 1.7.2, trashFile to 1.6.6 and processFrontMatter to 1.4.4. The historical 1.7.2 app was unavailable for a native test. The separate scanner run is blocked because npm registry name resolution failed.
+
+The existing 10,000-bookmark fixture on Node 22.20.0 recorded a 2.84 ms median and 3.41 ms p95 over 20 timed searches. See NATIVE-VALIDATION.md for the offline desktop capture and the remaining process-restart gate.
+
+## Earlier candidate records
+
 By LanternSquid. November 26, 2026.
 
 ## Revised candidate

@@ -315,7 +315,7 @@ export class DashboardView extends ItemView {
       grid.empty(); const found = searchBookmarks(this.host.store.all(), active);
       if (this.host.automaticFavicons) this.host.enqueueFavicons(found, 20);
       faviconProgress.setText(this.host.faviconProgressText);
-      if (!found.length) { grid.createDiv({ cls: 'openmarks-empty', text: active.query ? 'No bookmarks match this search.' : 'Your bookmark library is empty. Add a bookmark to get started.' }); return; }
+      if (!found.length) { grid.createDiv({ cls: 'openmarks-empty', text: this.host.store.all().length ? 'No bookmarks match the current filters.' : 'Your bookmark library is empty. Add a bookmark to get started.' }); return; }
       root.dataset.density = this.density;
       for (const item of found) this.renderCard(grid, item, this.density !== 'list');
     };
@@ -411,7 +411,11 @@ export class SidebarView extends ItemView {
   async onOpen(): Promise<void> { this.render(); }
   async onClose(): Promise<void> { this.contentEl.empty(); }
   render(): void {
-    const root = this.contentEl; root.empty(); root.addClass('openmarks', 'openmarks-sidebar');
+    const root = this.contentEl; const previous = root.querySelector<HTMLInputElement>('input.openmarks-search');
+    const restoreFocus = previous && root.ownerDocument.activeElement === previous;
+    const selection = restoreFocus ? [previous.selectionStart, previous.selectionEnd] : null;
+    const scrollTop = root.scrollTop;
+    root.empty(); root.addClass('openmarks', 'openmarks-sidebar');
     const heading = root.createDiv({ cls: 'openmarks-sidebar-heading' }); heading.createEl('h3', { text: 'OpenMarks' });
     button(heading, 'Add bookmark', 'plus', () => new BookmarkModal(this.app, this.host).open());
     const search = root.createEl('input', { cls: 'openmarks-search', attr: { type: 'search', placeholder: 'Search', 'aria-label': 'Search bookmarks' } });
@@ -444,6 +448,11 @@ export class SidebarView extends ItemView {
     collections.forEach((collection) => navItem(collection.split('/').at(-1) || collection, 'folder', { collection, sort: 'created', descending: true }, all.filter((b) => b.collection === collection).length));
     search.value = this.searchQuery;
     search.addEventListener('input', () => { this.searchQuery = search.value; this.filter = { ...this.filter, query: this.searchQuery }; renderRows(); }); renderRows();
+    if (selection) {
+      search.focus({preventScroll:true});
+      search.setSelectionRange(selection[0], selection[1]);
+    }
+    root.scrollTop = scrollTop;
   }
 }
 
