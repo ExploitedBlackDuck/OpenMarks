@@ -84,8 +84,12 @@ export function parseBookmarkHtml(text: string): ImportRow[] {
       if (node.tagName !== 'DT') continue;
       const heading = [...node.children].find((child) => child.tagName === 'H3');
       if (heading) {
+        const following = children[index + 1];
+        const description = following?.tagName === 'DD' ? following : undefined;
+        const sibling = description ? children[index + 2] : following;
         const nested = [...node.children].find((child) => child.tagName === 'DL')
-          ?? (children[index + 1]?.tagName === 'DL' ? children[index + 1] : undefined);
+          ?? (description && [...description.children].find(child => child.tagName === 'DL'))
+          ?? (sibling?.tagName === 'DL' ? sibling : undefined);
         if (nested) walk(nested, [...folders, (heading.textContent ?? '').trim()].filter(Boolean));
         continue;
       }

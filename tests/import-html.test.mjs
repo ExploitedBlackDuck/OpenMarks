@@ -82,3 +82,15 @@ test('an empty folder cannot take the following folder’s sibling list',()=>{
  setDocument(element('DL',{children:[folder('Empty'),folder('Full'),element('DL',{children:[element('DT',{children:[link]})]})]}));
  const rows=parseBookmarkHtml('');assert.deepEqual(rows.map(r=>r.draft.collection),['Full']);
 });
+
+test('HTML5 folder descriptions retain exactly their own bookmark lists',async()=>{
+  const {parse,serialize}=await import('parse5');
+  const {DOMParser}=await import('linkedom');
+  globalThis.DOMParser=DOMParser;
+  for(const close of ['', '</DD>']){
+    const raw='<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Empty</H3><DD>Empty description'
+      +'<DT><H3>Sec</H3><DD>Folder notes'+close+'<DL><p><DT><A HREF="https://example.org/">One</A></DL><p></DL>';
+    const rows=parseBookmarkHtml(serialize(parse(raw)));
+    assert.deepEqual(rows.map(r=>[r.draft.collection,r.draft.url]),[['Sec','https://example.org/']]);
+  }
+});

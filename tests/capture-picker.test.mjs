@@ -55,3 +55,18 @@ test('bookmarklet preserves bare percent and prepares editable titles and page b
  assert.deepEqual(readCapture(Object.fromEntries(new URL(uri).searchParams),id),{url:d.url,title:'A B'+'x'.repeat(237),excerpt:'a\nb\nc'});
  assert.throws(()=>readCapture(raw('target='+encodeURIComponent(id)+'&url=%ZZ'),id));
 });
+
+test('new bookmarklets carry version 1 and legacy bookmarklets remain readable',()=>{
+ const data=Object.fromEntries(new URL(invoke(source).uri).searchParams);
+ assert.ok(Object.keys(data).some(k=>k.startsWith('capture.v=1&')));
+ assert.deepEqual(readCapture(raw(payload),id),source);
+ assert.throws(()=>readCapture(raw(payload+'&v=2&future=x'),id),/copy your bookmarklet/i);
+ assert.throws(()=>readCapture(raw(payload+'&v=1&v=1'),id));
+});
+
+test('picker snippets preserve original offsets after lowercase expansion',()=>{
+ const notes='İ'.repeat(180)+'🧪'.repeat(30)+'needle '+'🧪'.repeat(100);
+ const item={title:'Test',id:'a',notes,domain:'example.org',url:'https://example.org',collection:'',description:'',tags:[]};
+ const [match]=pickerMatches([item],'needle');
+ assert.match(match.context,/needle/);assert.equal(Array.from(match.context).some(c=>c.length===1&&c.charCodeAt(0)>=0xd800&&c.charCodeAt(0)<=0xdfff),false);
+});

@@ -31,7 +31,7 @@ declare module 'obsidian' {
     getLeavesOfType(type: string): WorkspaceLeaf[];
     getLeaf(mode?: string): WorkspaceLeaf;
     getRightLeaf( split: boolean): WorkspaceLeaf | null;
-    revealLeaf(leaf: WorkspaceLeaf): void;
+    revealLeaf(leaf: WorkspaceLeaf): Promise<void>;
     onLayoutReady(callback: () => void): void;
   }
   export interface App { vault: Vault; fileManager: FileManager; metadataCache: MetadataCache; workspace: Workspace; }

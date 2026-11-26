@@ -1,5 +1,24 @@
 import type { Bookmark } from './model.ts';
 
+function contextSnippet(notes: string, folded: string, position: number): string {
+  let offset = position;
+  if (notes.length !== folded.length) {
+    offset = 0;
+    let foldedOffset = 0;
+    for (const character of notes) {
+      foldedOffset += character.toLowerCase().length;
+      if (foldedOffset > position) break;
+      offset += character.length;
+    }
+  }
+  let start = Math.max(0, offset - 40);
+  let end = Math.min(notes.length, offset + 90);
+  const lowSurrogate = (index: number) => notes.charCodeAt(index) >= 0xdc00 && notes.charCodeAt(index) <= 0xdfff;
+  if (start > 0 && lowSurrogate(start)) start--;
+  if (end < notes.length && lowSurrogate(end)) end++;
+  return notes.slice(start, end).replace(/\s+/g, ' ').trim();
+}
+
 export function pickerMatches(items: Bookmark[], query: string) {
   const phrase = query.trim().toLowerCase();
   const terms = phrase.split(/\s+/).filter(Boolean);
@@ -14,7 +33,7 @@ export function pickerMatches(items: Bookmark[], query: string) {
     if (!terms.every(t => metadata.includes(t) || body.includes(t))) continue;
     const bodyTerm = terms.find(t => !metadata.includes(t)) ?? terms.find(t => body.includes(t));
     const pos = bodyTerm ? body.indexOf(bodyTerm) : -1;
-    const context = pos < 0 ? '' : item.notes.slice(Math.max(0,pos-40),pos+90).replace(/\s+/g,' ').trim();
+    const context = pos < 0 ? '' : contextSnippet(item.notes,body,pos);
     let rank = 5;
     if (phrase && title === phrase) rank = 0;
     else if (phrase && title.startsWith(phrase)) rank = 1;

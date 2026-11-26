@@ -8,6 +8,8 @@ The release candidate accepts literal percent signs in page URLs and includes a 
 
 OpenMarks now requires Obsidian 1.7.2. Queued automatic jobs honor origin backoff, and remaining bookmarks can retry if the first bookmark is deleted. Vault lookup stops if it cannot establish a unique destination within three seconds.
 
+Manual favicon refresh retries a failing origin once per command. Firefox folder descriptions survive HTML import. New bookmarklets identify the capture format. The picker preserves Unicode context, and a rejected desktop open leaves Recently Opened unchanged.
+
 ## 0.2.13
 
 - Verify the bundled sample library during builds and reuse its committed bytes.

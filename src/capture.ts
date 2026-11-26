@@ -11,7 +11,7 @@ export function makeBookmarklet(target: string): string {
 if(!/^https?:\\/\\//i.test(url))throw Error('Choose an HTTP or HTTPS page.');
 if(url.length>${captureLimits.url})throw Error('The page URL exceeds the capture limit.');
 if(excerpt.length>${captureLimits.excerpt})throw Error('Select a shorter passage before capturing.');
-const payload=new URLSearchParams({target,url,title,excerpt}).toString();
+const payload=new URLSearchParams({v:'1',target,url,title,excerpt}).toString();
 const uri=${JSON.stringify(prefix)}+'vault='+encodeURIComponent(target)+'&'+encodeURIComponent('capture.'+payload)+'=1';
 if(uri.length>${captureLimits.uri})throw Error('The encoded capture is too long. Select a shorter passage.');
 location.href=uri;}catch(e){alert('OpenMarks: '+e.message);}})()`;
@@ -55,10 +55,14 @@ export function readCapture(data: Record<string,string>, receiver: string | null
     if (eq < 1) throw new Error('Malformed capture parameter.');
     const decode = (v: string) => decodeURIComponent(v.replace(/\+/g, ' '));
     const key = decode(pair.slice(0,eq));
-    if (!['target','url','title','excerpt'].includes(key) || fields.has(key)) throw new Error('The capture contains an unknown or repeated field.');
+    if (fields.has(key)) throw new Error('The capture contains an unknown or repeated field.');
     fields.set(key,decode(pair.slice(eq+1)));
   }
   if (fields.get('target') !== receiver) throw new Error('This capture belongs to another vault or has no destination.');
+  if (fields.has('v') && fields.get('v') !== '1') throw new Error('Unsupported capture version. Update OpenMarks and copy your bookmarklet again in Settings.');
+  for (const name of fields.keys()) {
+    if (!['v','target','url','title','excerpt'].includes(name)) throw new Error('The capture contains an unknown field.');
+  }
   const draft = {url:fields.get('url') ?? '', title:fields.get('title') ?? '', excerpt:fields.get('excerpt') ?? ''};
   validateCapture(draft);
   return draft;

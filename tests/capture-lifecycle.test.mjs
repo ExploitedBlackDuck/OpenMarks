@@ -170,3 +170,36 @@ test('a hanging or unreadable registry alias cannot authorize capture',async t=>
  alias=async()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});};
  assert.equal(await registeredVaultId(app),id);
 });
+
+test('manual refresh attempts a failing origin once per command, including with consent off',async t=>{
+ const plugin=new Plugin();plugin.automaticFavicons=false;
+ const items=Array.from({length:7},(_,i)=>({id:String(i),url:'https://example.org/'+i,favicon:''}));
+ plugin.store={all:()=>items,get:id=>items.find(item=>item.id===id)};
+ plugin.app={workspace:{getLeavesOfType:()=>[]},vault:{getAbstractFileByPath:()=>null}};
+ let attempts=0;
+ plugin.resolveOriginFavicon=async()=>{attempts++;await wait();throw Error('offline');};
+ plugin.createFaviconQueue();t.after(()=>plugin.onunload());
+ for(const expected of [1,2]){
+   await plugin.refreshAllFavicons();
+   await until(()=>plugin.faviconQueue.state.failed===items.length);
+   assert.equal(attempts,expected);assert.equal(plugin.faviconRecord(items[0]).failures,expected);
+   assert.equal(plugin.faviconRetryTimers.size,0);
+ }
+});
+
+test('an external-open rejection leaves last_opened alone',async t=>{
+ const plugin=new Plugin();let calls=0;
+ Platform.isDesktopApp=true;window.require=()=>({shell:{openExternal:async()=>{calls++;throw Error('failed');}}});
+ plugin.store={update:()=>assert.fail('failed opens cannot update last_opened')};
+ t.after(()=>{Platform.isDesktopApp=false;delete window.require;});
+ await plugin.openBookmark({id:'abc',url:'https://example.org'});assert.equal(calls,1);
+});
+
+test('disabling retrieval and clearing the cache release retry timers',async t=>{
+ const plugin=new Plugin();plugin.app={workspace:{getLeavesOfType:()=>[]}};plugin.store={all:()=>[]};
+ plugin.savePreferences=plugin.refresh=async()=>{};plugin.createFaviconQueue();t.after(()=>plugin.onunload());
+ for(const action of [()=>plugin.setAutomaticFavicons(false),()=>plugin.clearFaviconCacheConfirmed()]){
+   plugin.faviconRetryTimers.set('https://example.org',setTimeout(()=>{},60000));
+   await action();assert.equal(plugin.faviconRetryTimers.size,0);
+ }
+});

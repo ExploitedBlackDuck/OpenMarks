@@ -45,7 +45,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   private faviconRetryTimers = new Map<string, ReturnType<typeof window.setTimeout>>();
   private refreshScheduler!: RefreshScheduler;
   get isImporting(): boolean { return this.importInProgress; }
-  onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); for (const timer of this.faviconRetryTimers.values()) window.clearTimeout(timer); this.faviconRetryTimers.clear(); void this.faviconCacheWriter?.stopAndFlush(); }
+  onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); this.clearFaviconRetryTimers(); void this.faviconCacheWriter?.stopAndFlush(); }
   async onload(): Promise<void> {
     void this.initialization.catch(() => {});
     this.registerObsidianProtocolHandler('openmarks-capture', async data => {
@@ -56,7 +56,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
       } catch (error) { new Notice(`Capture stopped in ${this.app.vault.getName()}. ${String(error)}`); }
     });
     const saved = await this.loadData() as { displayMode?: string; defaultCollection?: string; onboardingCompleted?: boolean; automaticFavicons?: boolean; faviconPrivacyChoice?: boolean; faviconsDuringImport?: boolean; faviconRefreshDays?: number; faviconCacheIndex?: unknown } | null;
-    if (saved?.displayMode && ['compact', 'comfortable', 'gallery', 'list'].includes(saved.displayMode)) this.displayMode = saved.displayMode as typeof this.displayMode;
+    if (saved?.displayMode && ['compact', 'comfortable', 'gallery', 'list'].includes(saved.displayMode)) this.displayMode = saved.displayMode as OpenMarksHost['displayMode'];
     this.defaultCollection = saved?.defaultCollection?.trim() || 'Unsorted';
     this.onboardingCompleted = saved?.onboardingCompleted === true;
     this.automaticFavicons = saved?.faviconPrivacyChoice === true && saved?.automaticFavicons === true;
@@ -71,7 +71,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     }, 2000);
     this.faviconsDuringImport = saved?.faviconsDuringImport !== false;
     const days = saved?.faviconRefreshDays;
-    this.faviconRefreshDays = [7, 30, 60, 90].includes(days) ? days : 30;
+    this.faviconRefreshDays = days !== undefined && [7, 30, 60, 90].includes(days) ? days : 30;
     this.store = new BookmarkStore(this.app, this.defaultCollection);
     this.refreshScheduler = new RefreshScheduler(() => this.renderViews(), 60, 180, (error) => console.error('OpenMarks could not refresh its views.', error));
     this.createFaviconQueue();
@@ -161,7 +161,8 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
 
   private createFaviconQueue(): void {
     const generation = ++this.faviconQueueGeneration;
-    this.faviconQueue = new FaviconQueue((job) => job.bookmark.id, (job) => job.bookmark.url, (job, signal) => this.retrieveFavicon(job.bookmark, signal, job.manual), (state) => {
+    const failedManualOrigins = new Set<string>();
+    this.faviconQueue = new FaviconQueue((job) => job.bookmark.id, (job) => job.bookmark.url, (job, signal) => this.retrieveFavicon(job.bookmark, signal, job.manual, failedManualOrigins), (state) => {
       if (generation === this.faviconQueueGeneration) this.onFaviconQueueProgress(state);
     }, 3, 0);
   }
@@ -264,10 +265,11 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     for (const leaf of this.app.workspace.getLeavesOfType(DASHBOARD_VIEW)) if (leaf.view instanceof DashboardView) leaf.view.updateFaviconProgress(this.faviconProgressText);
   }
 
-  private async retrieveFavicon(item: Bookmark, signal: AbortSignal, manual: boolean): Promise<void> {
+  private async retrieveFavicon(item: Bookmark, signal: AbortSignal, manual: boolean, failedManualOrigins?: Set<string>): Promise<void> {
     const current = this.store.get(item.id);
     if (!current || signal.aborted || (!manual && !this.automaticFavicons)) return;
     const origin = new URL(current.url).origin;
+    if (manual && failedManualOrigins?.has(origin)) throw new Error('Favicon retrieval already failed for this origin during this refresh.');
     const cached = this.faviconRecord(current);
     const cachedFile = cached.iconPath ? this.app.vault.getAbstractFileByPath(cached.iconPath) : null;
     const cachePolicy = { url: current.url, favicon: cached.iconPath, favicon_source: cached.source, favicon_checked_at: cached.lastSuccessAt, favicon_retry_at: cached.retryAt, favicon_failed_attempts: cached.failures };
@@ -288,9 +290,10 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
             return await this.resolveOriginFavicon(current, signal);
           } catch (error) {
             if (!signal.aborted) {
+              if (manual) failedManualOrigins?.add(origin);
               const failures = this.faviconRecord(current).failures + 1;
               await this.updateFaviconRecord(current, { failures, retryAt: faviconRetryAt(failures, Date.now()) });
-              this.scheduleFaviconRetry(origin);
+              if (this.automaticFavicons) this.scheduleFaviconRetry(origin);
             }
             throw error;
           }
@@ -313,6 +316,11 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
       if (this.originFaviconRequests.get(origin) === request) this.originFaviconRequests.delete(origin);
       throw new Error('Favicon retrieval failed.');
     }
+  }
+
+  private clearFaviconRetryTimers(): void {
+    for (const timer of this.faviconRetryTimers.values()) window.clearTimeout(timer);
+    this.faviconRetryTimers.clear();
   }
 
   private scheduleFaviconRetry(origin: string): void {
@@ -399,6 +407,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   }
 
   async setAutomaticFavicons(enabled: boolean): Promise<void> {
+    if (!enabled) this.clearFaviconRetryTimers();
     this.automaticFavicons = enabled;
     this.faviconPrivacyChoice = true;
     this.faviconQueue.cancel(); this.originFaviconRequests.clear(); this.createFaviconQueue();
@@ -415,6 +424,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   }
 
   private async clearFaviconCacheConfirmed(): Promise<void> {
+    this.clearFaviconRetryTimers();
     this.faviconQueue.cancel(); this.originFaviconRequests.clear(); this.createFaviconQueue();
     const all = this.store.all();
     const ownedPaths = new Set(all.map((item) => item.favicon).filter(Boolean));
@@ -452,13 +462,18 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     let url: string;
     try { url = normalizeUrl(item.url); }
     catch { new Notice('This bookmark does not contain a valid HTTP or HTTPS URL.'); return; }
+    const host = window as Window & { require?: (id: string) => { shell?: { openExternal?: (target: string) => Promise<void> } } };
+    let openExternal: ((target: string) => Promise<void>) | undefined;
+    if (Platform.isDesktopApp) {
+      try { openExternal = host.require?.('electron').shell?.openExternal; }
+      catch { /* The browser fallback also works on desktops without Electron access. */ }
+    }
     try {
-      const host = window as Window & { require?: (id: string) => { shell?: { openExternal?: (target: string) => Promise<void> } } };
-      const openExternal = Platform.isDesktopApp ? host.require?.('electron').shell?.openExternal : undefined;
-      if (openExternal) void openExternal(url).catch(() => new Notice('The system browser could not open this bookmark.'));
+      if (openExternal) await openExternal(url);
       else window.open(url, '_blank', 'noopener,noreferrer');
     } catch {
-      window.open(url, '_blank', 'noopener,noreferrer');
+      new Notice('The system browser could not open this bookmark.');
+      return;
     }
     await this.store.update(item.id, { last_opened: new Date().toISOString() });
     await this.refresh();
