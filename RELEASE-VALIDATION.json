@@ -87,7 +87,25 @@
   "communityScanner": "NOT TESTED",
   "minimumAppVersion": "1.7.2",
   "historicalMinimumRuntime": "NOT TESTED",
-  "fullProcessRestart": "NOT TESTED",
+  "fullProcessRestart": "PASS",
   "braveOfflineCapture": "PASS",
-  "runtimeCommit": "4244ec5059055a1ceb23b32660c57d8f607e13ba"
+  "runtimeCommit": "4244ec5059055a1ceb23b32660c57d8f607e13ba",
+  "communityScannerBlocker": "npm registry lookup returned ENOTFOUND for eslint-plugin-obsidianmd@0.6.0. No local cached package was found.",
+  "nativePrivacyCheck": {
+    "date": "2026-12-03",
+    "status": "PASS",
+    "runtimeSha256": "947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d",
+    "obsidian": "1.15.1",
+    "automaticFavicons": false,
+    "cancel": {
+      "controlRequests": 1,
+      "captureRequests": 0,
+      "newBookmarks": 0
+    },
+    "save": {
+      "controlRequests": 1,
+      "captureRequests": 0,
+      "newBookmarks": 1
+    }
+  }
 }

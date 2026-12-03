@@ -1,5 +1,9 @@
 # OpenMarks 0.2.14 native validation
 
+## December 3 native privacy verification
+
+The packaged runtime passed the capture privacy check on macOS with Obsidian 1.15.1 and automatic favicon retrieval disabled. Each Electron network trace detected its positive control through Obsidian’s requestUrl API. Cancel and Save each produced zero capture-related HTTP requests. Cancel created no note. Save created one note containing the URL and excerpt. Existing bookmark content retained its original hash.
+
 ## Versioned capture candidate, November 26
 
 Runtime commit `4244ec5`. SHA-256 `947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d`.
@@ -10,7 +14,7 @@ With Brave set to Offline and B focused, the versioned bookmarklet copied from A
 
 The native upgrade passed in OpenMarks Routing B on Obsidian 1.15.1. The command palette showed the manager and sidebar on the tagged 0.2.13 runtime. Replacing the three runtime files from the reviewed ZIP and reloading added the standalone picker. All 2 existing bookmark notes and data.json, including favicon consent, retained their SHA-256 hashes.
 
-Full application quit and relaunch and a separate network-request count were not repeated on this revision. Other vault windows remained open. Mobile and Windows/Linux handoff remain NOT TESTED.
+Full offline quit and relaunch passed on the frozen runtime. Brave’s Network panel showed Offline for the test tab. After a normal quit, the application inventory showed Obsidian stopped. A local HTML link carrying a versioned capture URI launched Obsidian 1.15.1 into Paul's Vault & Research. The editable draft showed the supplied title and excerpt. Save created the bookmark with automatic favicons disabled. After a second verified process exit and relaunch, the Open bookmark command from the ordinary Start note returned the saved bookmark for the excerpt-only phrase `amber compass`. Enter opened `https://example.org/#openmarks-offline-cold-relaunch` in Safari. The saved Markdown held the passage and a last_opened timestamp of `2026-11-26T18:51:12.972Z`. Brave throttling was restored. This cold-launch probe used a prepared protocol link. The real Settings bookmarklet handoff is recorded above. Offline emulation applied to the Brave tab. Obsidian network requests were not independently counted during this run. Mobile and Windows/Linux handoff remain NOT TESTED.
 
 ## Earlier build records
 

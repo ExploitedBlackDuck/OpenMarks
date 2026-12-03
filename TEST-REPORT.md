@@ -1,4 +1,8 @@
-# OpenMarks 0.2.14 release candidate
+# OpenMarks 0.2.14 release verification
+
+## December 3 native privacy verification
+
+The packaged runtime passed the capture privacy check on macOS with Obsidian 1.15.1 and automatic favicon retrieval disabled. Each Electron network trace detected its positive control through Obsidian’s requestUrl API. Cancel and Save each produced zero capture-related HTTP requests. Cancel created no note. Save created one note containing the URL and excerpt. Existing bookmark content retained its original hash.
 
 ## Versioned capture candidate, November 26
 
@@ -10,7 +14,7 @@ New regressions cover manual per-origin failure accounting across queue waves an
 
 The native 0.2.13 upgrade also passed on this exact runtime. See NATIVE-VALIDATION.md for the hash comparison.
 
-The official Community scanner remains NOT TESTED. npm registry DNS lookup returned ENOTFOUND. The historical minimum runtime and a full application quit and relaunch were not exercised.
+The official Community scanner remains NOT TESTED. npm registry DNS lookup returned ENOTFOUND. A fresh npm lookup for eslint-plugin-obsidianmd@0.6.0 also failed with ENOTFOUND, and the local npm cache lacked the package. The full offline quit-and-relaunch check passed on Obsidian 1.15.1 with Brave tab throttling set to Offline. The historical minimum runtime was not exercised.
 
 ## Earlier build records
 
