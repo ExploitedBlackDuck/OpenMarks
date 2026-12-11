@@ -2,7 +2,27 @@
 
 By LanternSquid.
 
-OpenMarks is a local-first bookmark manager for Obsidian. Bookmarks are ordinary Markdown notes stored in the vault. The plugin has no account, telemetry, remote database, or separately installed runtime dependencies. The HTML parser is bundled.
+**Your bookmarks. Any browser. Your choice of sync.**
+
+OpenMarks keeps your web bookmarks in Obsidian. Each link has its own Markdown note, so you can organize it, annotate it, and link to it from your other notes.
+
+![OpenMarks Gallery showing 100 sample bookmarks, with collections on the left and Python Documentation as the first card](https://raw.githubusercontent.com/ExploitedBlackDuck/OpenMarks/main/openmarks-gallery.png)
+
+*Gallery view of the demo library. [Compare it with Compact view](#choose-a-layout).*
+
+## Our philosophy
+
+I built OpenMarks because I wanted to switch browsers without moving my bookmarks every time. If I save a reference on my Mac, I want to find it on my phone later, whichever browser I’m using.
+
+**Your bookmarks belong to you.** Once you’ve brought your bookmarks into OpenMarks, switching browsers takes no extra export or import. Your collection lives in your vault. You can still read the files in a text editor if you stop using OpenMarks.
+
+**You choose how to sync.** Use the vault sync method that works for your devices. Options include Obsidian Sync, iCloud Drive, Google Drive, Dropbox, and Syncthing. Platform support varies. OpenMarks doesn’t require an account or collect telemetry. It doesn’t mirror your browser’s bookmarks bar.
+
+**You can use your library offline.** Keep the notes downloaded on each device to search your bookmarks and read your annotations without a connection. Opening a live website still requires internet access.
+
+[Set up a second device](#use-the-same-library-on-another-device) · [See how a bookmark is stored](#inside-a-bookmark)
+
+Have a question, found a bug, or have an idea for LanternSquid? [Ask a question or give feedback on OpenMarks](https://github.com/ExploitedBlackDuck/OpenMarks/issues). Reports are public. If you’re reporting a problem, include your OpenMarks version and what you expected to happen. Keep private notes and bookmark URLs out of your report.
 
 ## Start OpenMarks
 
@@ -13,6 +33,27 @@ On first launch, choose one of three options:
 - **Import existing bookmarks** from a browser export or another supported file.
 
 The sample library is never added automatically. Choosing the empty library keeps sample content out of your vault. The demo-vault archive is an isolated sample vault for evaluation.
+
+## Choose a layout
+
+Use the layout menu beside the sort order to change how you browse the same collection. **Gallery** shows descriptions and tags, as in the screenshot above. **Compact** fits more bookmarks on screen when you’re scanning titles and domains.
+
+![OpenMarks in Compact view showing six rows of bookmarks with titles, domains, and tags](https://raw.githubusercontent.com/ExploitedBlackDuck/OpenMarks/main/openmarks-compact.png)
+
+## Inside a bookmark
+
+The first card in both views is **Python Documentation**. Here’s the Markdown source of that same bookmark in the demo vault. Its URL, tags, and collection are stored together in one file. The text below the second `---` is the body of the note.
+
+![Markdown source of the Python Documentation demo bookmark showing its URL, collection, tags, reading status, and note text](https://raw.githubusercontent.com/ExploitedBlackDuck/OpenMarks/main/openmarks-bookmark-note.png)
+
+## Use the same library on another device
+
+1. Choose one sync method for your vault. Check [Obsidian’s sync guide](https://obsidian.md/help/sync-notes) for device compatibility.
+2. Sync the vault, including `_openmarks/bookmarks/`. Keep the files downloaded for offline use.
+3. Open the synced vault on the second device. Enable OpenMarks there if needed.
+4. Save a bookmark in OpenMarks on the first device. Once sync finishes, search for its title on the second device.
+
+If the bookmark is missing, check whether its Markdown file reached the second device before repeating an import. A link saved only in your browser stays there until you capture or import it into OpenMarks.
 
 ## Install
 
@@ -41,6 +82,8 @@ OpenMarks accepts lawful HTTP and HTTPS bookmarks. The neutral sample content do
 Bookmarks, notes, cached icons, and any existing cached previews remain in the Obsidian vault. Search and import processing run locally. OpenMarks asks before making automatic favicon requests. Retrieving icons contacts bookmarked websites and may disclose the user's IP address and access timing. You can disable automatic requests in Settings. Webpage preview downloads are disabled until a network path can reliably restrict redirects and verify destination addresses. Obsidian's `requestUrl` API makes HTTP/HTTPS requests without CORS restrictions but does not expose the redirect and DNS controls OpenMarks would need for that policy. This release does not claim complete SSRF protection for metadata or favicon requests. Avoid network metadata retrieval for untrusted URLs in security-sensitive environments. Favicon operational metadata is stored in plugin data and may sync according to your Obsidian sync setup.
 
 ## Development
+
+The HTML parser is bundled. Users don’t need to install separate runtime dependencies.
 
 Requires Node.js 20 or newer and npm.
 

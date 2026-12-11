@@ -34,6 +34,14 @@ The installer copies `main.js`, `manifest.json`, and `styles.css`. Compressed sa
 
 Choose **Start with an empty library**, **Explore 100 sample bookmarks**, or **Import existing bookmarks**. OpenMarks does not add samples unless you select that option. If the vault already contains OpenMarks bookmarks, the sample-library choice is skipped. OpenMarks still asks before automatic favicon requests if no prior network preference exists.
 
+## Keep bookmarks available across devices
+
+Use one sync method for the vault. Check [Obsidian’s guide](https://obsidian.md/help/sync-notes) for platform support. Let the first sync finish before editing bookmarks on a second device.
+
+Open the same vault on each device and enable OpenMarks. Make sure your sync settings include `_openmarks/bookmarks/`. Keep that folder downloaded so you can search your saved links and read notes offline.
+
+To check the setup, save a bookmark in OpenMarks and look for it on the other device after sync. You don’t need to import your browser bookmarks again. Vault sync only copies files in your vault.
+
 ## Storage and uninstall
 
 Bookmark notes are stored in `_openmarks/bookmarks/`. Cached favicons, optional previews, and exported files are stored under `_openmarks/`. They are ordinary vault files. Exports are saved in `_openmarks/exports/`. Disable OpenMarks and remove `.obsidian/plugins/openmarks/` to uninstall the plugin. The macOS uninstaller moves the plugin folder to Trash and leaves bookmark data in place.
