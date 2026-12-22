@@ -22,6 +22,7 @@ declare module 'obsidian' {
     on(name: 'rename', callback: (file: TAbstractFile, oldPath: string) => void): EventRef;
   }
   export interface FileManager {
+    generateMarkdownLink(file: TFile, sourcePath: string, subpath?: string, alias?: string): string;
     processFrontMatter(file: TFile, callback: (frontmatter: FrontMatterCache) => void): Promise<void>;
     trashFile(file: TFile): Promise<void>;
   }
