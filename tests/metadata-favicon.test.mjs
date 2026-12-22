@@ -8,7 +8,7 @@ const iconBytes = new TextEncoder().encode('12345678icon').buffer;
 
 test('favicon requests send conditional validators and preserve cache on HTTP 304', async () => {
   let received;
-  setRequestUrlHandler(async (options) => { received = options; return { status: 304, headers: { etag: '"v2"', 'last-modified': 'Mon, 23 Nov 2026 12:00:00 GMT' }, arrayBuffer: Promise.resolve(new ArrayBuffer(0)) }; });
+  setRequestUrlHandler(async (options) => { received = options; return { status: 304, headers: { etag: '"v2"', 'last-modified': 'Mon, 23 Nov 2026 12:00:00 GMT' }, arrayBuffer: new ArrayBuffer(0) }; });
   const result = await downloadFavicon('https://example.org/favicon.ico', 'https://example.org/page', 'site-1', async () => assert.fail('304 must not write'), { etag: '"v1"', lastModified: 'Sun, 22 Nov 2026 12:00:00 GMT', cachedPath: '_openmarks/favicons/site-1.ico' });
   assert.equal(received.headers['If-None-Match'], '"v1"');
   assert.equal(received.headers['If-Modified-Since'], 'Sun, 22 Nov 2026 12:00:00 GMT');
@@ -17,7 +17,7 @@ test('favicon requests send conditional validators and preserve cache on HTTP 30
 });
 
 test('unsafe favicon destinations and invalid content are rejected', async () => {
-  let requests = 0; setRequestUrlHandler(async () => { requests++; return { status: 200, headers: { 'content-type': 'text/html' }, arrayBuffer: Promise.resolve(iconBytes) }; });
+  let requests = 0; setRequestUrlHandler(async () => { requests++; return { status: 200, headers: { 'content-type': 'text/html' }, arrayBuffer: iconBytes }; });
   const crossOrigin = await downloadFavicon('https://cdn.example.net/icon.png', 'https://example.org/page', 'one', async () => {});
   assert.equal(crossOrigin.path, ''); assert.equal(requests, 0);
   const invalid = await downloadFavicon('https://example.org/icon.png', 'https://example.org/page', 'two', async () => {});
@@ -26,7 +26,7 @@ test('unsafe favicon destinations and invalid content are rejected', async () =>
 
 test('favicon requests to one host are paced and cancellation stops a waiting request', async () => {
   const times = [];
-  setRequestUrlHandler(async () => { times.push(Date.now()); return { status: 404, headers: {}, arrayBuffer: Promise.resolve(new ArrayBuffer(0)) }; });
+  setRequestUrlHandler(async () => { times.push(Date.now()); return { status: 404, headers: {}, arrayBuffer: new ArrayBuffer(0) }; });
   await Promise.all([
     downloadFavicon('https://paced.example/a.ico', 'https://paced.example/one', 'a', async () => {}),
     downloadFavicon('https://paced.example/b.ico', 'https://paced.example/two', 'b', async () => {}),
@@ -58,7 +58,7 @@ test('page metadata never exposes preview URLs for network retrieval', async () 
   ];
   setRequestUrlHandler(async () => {
     requests++;
-    return { status: 200, headers: { 'content-type': 'text/html' }, text: Promise.resolve(targets.map((url) => `<meta property="og:image" content="${url}">`).join('')), arrayBuffer: Promise.resolve(new ArrayBuffer(0)) };
+    return { status: 200, headers: { 'content-type': 'text/html' }, text: targets.map((url) => `<meta property="og:image" content="${url}">`).join(''), arrayBuffer: new ArrayBuffer(0) };
   });
   const metadata = await fetchPageMetadata('https://site.example/article');
   assert.equal(requests, 1, 'only the user-selected page is requested');
