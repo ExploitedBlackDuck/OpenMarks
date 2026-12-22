@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>OpenMarks</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header><img src="32.png" width="26" height="26" alt=""><strong>OpenMarks</strong><button id="disconnect" hidden>Disconnect</button></header>
+<form id="pair" hidden>
+<h2>Connect a vault</h2>
+<p>In Obsidian, run <b>OpenMarks: Manage browser extensions</b>. Start local access and copy the pairing code.</p>
+<label>Pairing code<input id="code" type="password" autocomplete="off" required spellcheck="false"></label>
+<button class="primary">Connect</button>
+</form>
+<main hidden>
+<div id="vault"></div>
+<nav><button id="browse" aria-pressed="true">Bookmarks</button><button id="add" aria-pressed="false">Save tab</button></nav>
+<section id="library">
+<input type="search" id="query" placeholder="Search title, URL, collection or tag" aria-label="Search bookmarks" maxlength="500">
+<div id="results"></div>
+<footer><button id="previous">Previous</button><span id="count"></span><button id="next">Next</button></footer>
+</section>
+<form id="save" hidden>
+<label>Title<input id="title" maxlength="500"></label>
+<label>Web address<input id="url" type="url" maxlength="8192" required spellcheck="false"></label>
+<label>Collection<input id="collection" placeholder="Use vault default" maxlength="200"></label>
+<button id="submit" class="primary">Save to Obsidian</button>
+</form>
+</main>
+<div role="status" id="notice"></div>
+<script type="module" src="popup.mjs"></script>
+</body></html>

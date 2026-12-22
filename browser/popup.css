@@ -1,0 +1,12 @@
+:root{color-scheme:light dark;--accent:#6652cf;--line:color-mix(in srgb,CanvasText 16%,Canvas);--soft:color-mix(in srgb,CanvasText 6%,Canvas)}
+body{width:350px;padding:16px;margin:0;font:14px/1.45 system-ui;color:CanvasText;background:Canvas}
+header,nav,footer{display:flex;align-items:center;gap:9px}header strong{font-size:17px;flex:1}footer{justify-content:space-between;margin-top:9px;font-size:12px}
+button,input{font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:Canvas;box-sizing:border-box}
+button{cursor:pointer;font-weight:550}button:hover{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
+input,.primary{width:100%;margin:5px 0 10px}label{display:block;font-size:13px;font-weight:550}input{font-size:14px;font-weight:400}
+.primary,button[aria-pressed=true]{background:var(--accent);color:white;border-color:transparent}
+nav{margin:12px 0 8px}nav button{flex:1}#disconnect{font-size:12px;padding:5px 8px}
+#vault,#notice{overflow-wrap:anywhere;margin-top:8px;font-size:13px}#vault,small{opacity:.78}
+#results{max-height:310px;overflow:auto}.entry{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 5px}
+.entry span,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}small{font-weight:400;margin-top:2px}
+:focus-visible{outline:2px solid #9483ff;outline-offset:-2px}
