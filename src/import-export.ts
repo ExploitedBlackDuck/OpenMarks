@@ -42,7 +42,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 function splitTags(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String).map((x) => x.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.map(importedText).map((x) => x.trim()).filter(Boolean);
   return typeof value === 'string' ? value.split(/[|;]/).map((x) => x.trim()).filter(Boolean) : [];
 }
 
@@ -52,15 +52,20 @@ function importedDate(value: unknown): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
 }
 
+function importedText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}
+
 function rowDraft(value: Record<string, unknown>): BookmarkDraft {
-  const url = String(value.url ?? value.URL ?? value.href ?? value.link ?? '').trim();
+  const url = importedText(value.url ?? value.URL ?? value.href ?? value.link ?? '').trim();
   return {
-    url, title: String(value.title ?? value.name ?? '').trim(),
-    description: String(value.description ?? value.desc ?? ''), collection: String(value.collection ?? value.folder ?? value.group ?? 'Unsorted'),
-    tags: splitTags(value.tags ?? value.tag), notes: String(value.notes ?? ''), favorite: value.favorite === true || value.favorite === 'true',
+    url, title: importedText(value.title ?? value.name ?? '').trim(),
+    description: importedText(value.description ?? value.desc ?? ''), collection: importedText(value.collection ?? value.folder ?? value.group ?? 'Unsorted'),
+    tags: splitTags(value.tags ?? value.tag), notes: importedText(value.notes ?? ''), favorite: value.favorite === true || value.favorite === 'true',
     status: value.status === 'archived' || value.status === 'read' ? value.status : 'unread',
-    openmarks_review_date: String(value.openmarks_review_date ?? '').trim(),
-    created: importedDate(String(value.created ?? value.createdAt ?? value.date ?? '')),
+    openmarks_review_date: importedText(value.openmarks_review_date ?? '').trim(),
+    created: importedDate(importedText(value.created ?? value.createdAt ?? value.date ?? '')),
   };
 }
 

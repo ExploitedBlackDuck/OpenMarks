@@ -200,14 +200,16 @@ export interface SavedSearch { name: string; filters: SearchFilters }
 export function readSearches(value: unknown): SavedSearch[] {
   if (!Array.isArray(value)) return [];
   const searches: SavedSearch[] = [];
-  for (const row of value.slice(0,50)) {
+  for (const raw of (value as unknown[]).slice(0,50)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const row = raw as Record<string, unknown>;
     if (typeof row?.name !== 'string' || !row.name.trim() || row.name.length>80 || !row.filters || typeof row.filters !== 'object') continue;
-    const f = row.filters;
+    const f = row.filters as Record<string, unknown>;
     const filters: SearchFilters = {};
     for (const k of ['tag','query','domain','collection','createdAfter'] as const) if (typeof f[k] === 'string') filters[k]=f[k];
     for (const k of ['favorite','openedOnly','dueOnly','descending'] as const) if (typeof f[k] === 'boolean') filters[k]=f[k];
-    if (['title','domain','opened','created'].includes(f.sort)) filters.sort=f.sort;
-    if (['read','unread','archived','all'].includes(f.status)) filters.status=f.status;
+    if (f.sort==='title'||f.sort==='domain'||f.sort==='opened'||f.sort==='created') filters.sort=f.sort;
+    if (f.status==='read'||f.status==='unread'||f.status==='archived'||f.status==='all') filters.status=f.status;
     searches.push({name:row.name,filters});
   }
   return searches;

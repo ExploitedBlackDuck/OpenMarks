@@ -9,9 +9,17 @@ const steps = {
   Firefox: 'Open about:debugging#/runtime/this-firefox in Firefox. Choose Load Temporary Add-on and select manifest.json inside the folder below. Repeat after restarting Firefox.',
 };
 type BrowserName = keyof typeof steps;
-export async function prepareExtension(name: BrowserName, load: (key:string)=>any) {
-  const fs = load('fs/promises'), path = load('path'), home = load('os').homedir();
-  const manifest = JSON.parse(atob(assets['manifest.json']));
+type LoadModule = (key:string)=>unknown;
+interface ExtensionFiles {
+  mkdtemp(prefix:string):Promise<string>;
+  writeFile(path:string,data:Uint8Array,options:{flag:'wx'}):Promise<void>;
+}
+interface ExtensionManifest { version:string; browser_specific_settings?:{gecko:{id:string;strict_min_version:string}} }
+export async function prepareExtension(name: BrowserName, load: LoadModule) {
+  const fs = load('fs/promises') as ExtensionFiles;
+  const path = load('path') as {join(...parts:string[]):string};
+  const home = (load('os') as {homedir():string}).homedir();
+  const manifest = JSON.parse(atob(assets['manifest.json'])) as ExtensionManifest;
   if(name==='Firefox') manifest.browser_specific_settings={gecko:{id:'openmarks-obsidian@offbydefault.local',strict_min_version:'128.0'}};
   const folder:string = await fs.mkdtemp(path.join(home,'OpenMarks-Obsidian-'+name+'-'+manifest.version+'-'));
   for(const [filename,data] of Object.entries(assets)){
@@ -32,7 +40,7 @@ export function showInstall(app: App, name: BrowserName, host: OpenMarksSettings
     create.onclick=async()=>{
       create.disabled=true;
       try{
-        const runtime=window as Window & {require?:(key:string)=>any};
+        const runtime=window as Window & {require?:LoadModule};
         if(!runtime.require) throw Error();
         const folder=await prepareExtension(name,runtime.require);
         if(!create.isConnected)return;
@@ -40,7 +48,7 @@ export function showInstall(app: App, name: BrowserName, host: OpenMarksSettings
         body.createEl('code',{text:folder,cls:'openmarks-install-path'});
         body.createEl('button',{text:'Copy folder path'}).onclick=()=>{void navigator.clipboard.writeText(folder).then(()=>new Notice('Folder path copied.')).catch(()=>new Notice('Select and copy the path above.'));};
         body.createEl('button',{text:'Show folder'}).onclick=async()=>{
-          try{if(await runtime.require!('electron').shell.openPath(folder))throw Error();}
+          try{if(await (runtime.require!('electron') as {shell:{openPath(path:string):Promise<string>}}).shell.openPath(folder))throw Error();}
           catch{new Notice('Use the folder path above.');}
         };
         body.createEl('p',{text:'After installation, pair this browser with '+app.vault.getName()+'.'});

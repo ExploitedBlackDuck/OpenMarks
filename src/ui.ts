@@ -1,6 +1,6 @@
 import { compareBookmark } from './comparison.ts';
 import { BookmarkDetailsModal, markdownSource } from './details.ts';
-import { ItemView, Menu, Modal, Notice, Setting, TFile, setIcon } from 'obsidian';
+import { ItemView, Menu, Modal, Notice, Setting, TFile, requireApiVersion, setIcon } from 'obsidian';
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { clippingDraft, clippingInbox, filterClippings, localDay, readSearches, searchBookmarks } from './model.ts';
 import type { Bookmark, BookmarkDraft, SearchFilters } from './model.ts';
@@ -311,7 +311,7 @@ export class DashboardView extends ItemView {
     };
     const tagChoice = filterChoices('tag', 'All tags');
     const domainChoice = filterChoices('domain', 'All domains');
-    if (typeof this.app.loadLocalStorage === 'function') {
+    if (requireApiVersion('1.8.7') && typeof this.app.loadLocalStorage === 'function' && typeof this.app.saveLocalStorage === 'function') {
       const key = 'openmarks.saved-searches.v1';
       const read = () => readSearches(this.app.loadLocalStorage(key));
       const panel = controls.createEl('details', { cls:'openmarks-saved' });

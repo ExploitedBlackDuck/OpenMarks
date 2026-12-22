@@ -55,7 +55,7 @@ export async function fetchPageMetadata(rawUrl: string, signal?: AbortSignal): P
   if (response.status < 200 || response.status >= 300) throw new Error(`Page returned HTTP ${response.status}.`);
   if (!type.toLowerCase().includes('text/html') && !type.toLowerCase().includes('application/xhtml')) throw new NoPageMetadata('The address did not return an HTML page.');
   if (length > PAGE_LIMIT) throw new Error('Page response exceeds the 1 MB metadata limit.');
-  const html = (await response.text).slice(0, PAGE_LIMIT);
+  const html = response.text.slice(0, PAGE_LIMIT);
   // Parse into plain data so remote markup cannot create elements or fetch resources.
   const nodes: DefaultTreeAdapterMap['childNode'][] = [...parse(html).childNodes].reverse();
   let title = '';
@@ -112,7 +112,7 @@ export async function downloadFavicon(faviconUrl: string, pageUrl: string, id: s
   const length = Number(header(response.headers, 'content-length'));
   if (length > FAVICON_RESPONSE_LIMIT) return { path: '', etag, lastModified, notModified: false };
   if (response.status < 200 || response.status >= 300) return { path: '', etag, lastModified, notModified: false };
-  const safe = safeFaviconBytes(await response.arrayBuffer, header(response.headers, 'content-type'));
+  const safe = safeFaviconBytes(response.arrayBuffer, header(response.headers, 'content-type'));
   if (!safe || safe.bytes.byteLength > FAVICON_RESPONSE_LIMIT) return { path: '', etag, lastModified, notModified: false };
   const path = `_openmarks/favicons/${id}.${safe.extension}`;
   await write(path, safe.bytes);
