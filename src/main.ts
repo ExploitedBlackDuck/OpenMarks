@@ -56,7 +56,7 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     void this.initialization.catch(() => {});
     this.registerObsidianProtocolHandler('openmarks-capture', async data => {
       try {
-        const draft = readCapture(data, await registeredVaultId(this.app));
+        const draft = readCapture(data, registeredVaultId(this.app));
         await this.initialization;
         new CaptureModal(this.app, this, draft).open();
       } catch (error) { new Notice(`Capture stopped in ${this.app.vault.getName()}. ${String(error)}`); }

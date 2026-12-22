@@ -446,16 +446,16 @@ export class DashboardView extends ItemView {
       let offset = 0;
       const next = (limit: number) => {
         this.visibleLimit = limit;
-        const batch = grid.ownerDocument.createDocumentFragment();
+        const batch: HTMLElement[] = [];
         for (const item of found.slice(offset, limit)) {
           let card = cards.get(item);
           if (!card) {
             card = this.renderCard(grid.ownerDocument, item, this.density !== 'list', templates);
             if (!this.selecting && cards.size < 200) cards.set(item, card);
           }
-          batch.appendChild(card);
+          batch.push(card);
         }
-        grid.appendChild(batch);
+        grid.append(...batch);
         offset = limit;
         if (offset < found.length) {
           const more = grid.createEl('button', { text: 'Show more (' + (found.length - offset) + ' remaining)' });
@@ -482,7 +482,7 @@ export class DashboardView extends ItemView {
 
   private renderCard(doc: Document, item: Bookmark, cards: boolean, templates: Map<string, HTMLButtonElement>): HTMLElement {
     const hasGalleryPreview = this.density === 'gallery' && Boolean(item.preview_image && !item.preview_image.startsWith('http'));
-    const card = doc.createElement('div');
+    const card = doc.adoptNode(createDiv());
     card.className = `${cards ? 'openmarks-card' : 'openmarks-row'}${this.density === 'gallery' && !hasGalleryPreview ? ' openmarks-card-no-preview' : ''}`;
     card.dataset.bookmarkId = item.id;
     card.tabIndex = 0; card.setAttribute('role', 'article');

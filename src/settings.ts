@@ -69,7 +69,7 @@ export class OpenMarksSettingTab extends PluginSettingTab {
         { name: 'Destination vault', desc: this.appInstance.vault.getName?.() ?? '',
           render: (setting: Setting) => { setting.addButton(button => button.setButtonText('Copy bookmarklet').onClick(async () => {
             try {
-              const id = await registeredVaultId(this.appInstance);
+              const id = registeredVaultId(this.appInstance);
               if (!id) throw new Error('This installation could not identify a unique destination vault.');
               await navigator.clipboard.writeText(makeBookmarklet(id));
               new Notice('Bookmarklet copied. Paste it into the URL field of a browser bookmark.');
