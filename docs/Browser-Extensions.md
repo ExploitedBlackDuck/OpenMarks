@@ -1,12 +1,14 @@
-# Browser extension previews for OpenMarks 0.3.1
+# Browser extension previews for OpenMarks 0.3.2
 
 Keep the destination vault open in desktop Obsidian on the same computer. You can use the plugin without installing an extension. These are local previews distributed through GitHub.
 
-[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
+[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-safari-0.3.2.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-chromium-0.3.2.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-firefox-0.3.2.zip)
 
 ## Install from OpenMarks
 
-Open **Settings → OpenMarks → Browser Extensions**. Choose **Install for Safari**, **Install for Chromium** or **Install for Firefox**, then **Prepare extension**. The plugin creates a new folder in your home directory. No download is required. Use **Show folder** or **Copy folder path** to find it. Finish installation in the browser as described below. If you used the settings button, skip the ZIP extraction step. Keep the installed folder until you remove the extension. Each preparation creates a separate copy.
+Open **Settings → OpenMarks → Browser Extensions**. Choose **Install for Safari**, **Install for Chromium** or **Install for Firefox**, then **Prepare extension**.
+
+**Prepare extension** writes a new folder at the top of the current vault. Files may sync. Use the ZIP download instead if you prefer to keep these files out of the vault. Use **Copy folder path** to locate the export. Move the folder to a permanent location outside the vault before loading it. If preparation fails, remove the incomplete folder and retry. The browser needs the completed folder to stay in place.
 
 ## Finish installation in your browser
 
