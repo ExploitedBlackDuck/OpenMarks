@@ -95,7 +95,9 @@ test('cache writer retries transient failures with bounded exponential backoff',
     if (attempts < 3) throw new Error(`failure ${attempts}`);
   }, (error) => errors.push(error.message), 1, 2, 8, 3);
   writer.request();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  const deadline = Date.now() + 2000;
+  while (attempts < 3 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(attempts, 3, "automatic retries completed before explicit flush");
   await writer.flush();
   assert.equal(attempts, 3);
   assert.deepEqual(errors, ['failure 1', 'failure 2']);

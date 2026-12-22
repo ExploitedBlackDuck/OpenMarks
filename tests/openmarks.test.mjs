@@ -215,3 +215,55 @@ test('CSV link headers are accepted and bookmark favicon references are local pa
   }
   assert.equal(makeBookmark({url:'https://example.org',favicon:'Attachments/icon.png'}).favicon,'Attachments/icon.png');
 });
+
+test('Review searches follow local calendar boundaries, retain overdue items and combine with filters',async()=>{
+  const {localDay,readSearches}=await import('../.test-build/model.mjs');
+  const day=new Date(2028,1,29,23,59);
+  assert.equal(localDay(day),'2028-02-29');
+  const marks=['2028-02-28','2028-02-29','2028-03-01',''].map((d,i)=>makeBookmark({
+    url:'https://example.org/'+i,openmarks_review_date:d,tags:i===1?['test']:[],status:i===0?'archived':'read'
+  }));
+  const [{filters}]=readSearches([{name:'Review',filters:{dueOnly:true}}]);
+  assert.equal(searchBookmarks(marks,filters,localDay(day)).length,2);
+  assert.equal(searchBookmarks(marks,filters,'2028-03-01').length,3);
+  assert.deepEqual(searchBookmarks(marks,{...filters,tag:'test'},localDay(day)),[marks[1]]);
+  assert.equal(searchBookmarks(marks,{},localDay(day)).length,4);
+});
+test('Review dates survive CSV, JSON and Markdown import and reject impossible days',()=>{
+  const item=makeBookmark({url:'https://example.org/page',openmarks_review_date:'2028-02-29'});
+  for(const rows of [parseCsvBookmarks(exportCsv([item])),parseBookmarkJson(exportJson([item])),
+    parseMarkdownBookmarks('---\nurl: https://example.org/page\nopenmarks_review_date: 2028-02-29\n---\n')]){
+    assert.equal(previewImport(rows,[]).rows[0].draft.openmarks_review_date,'2028-02-29');
+  }
+  for(const d of ['2027-02-29','2028-13-01','2028-01-1','0000-01-01','2028-01-01T00:00:00Z'])
+    assert.throws(()=>makeBookmark({...item,openmarks_review_date:d}),/review date/);
+});
+
+import { clippingInbox } from '../.test-build/model.mjs';
+test('inbox keeps same-title sources distinct and excludes private text', () => {
+  const note = (path, source) => ({path, basename: path, properties: {source, title: 'Same', notes: 'secret'}});
+  const result = clippingInbox([note('b','https://example.org/b'),note('a','https://example.org/a'),note('c','javascript:alert(1)'),note('d','https://saved.org')], url => url === 'https://saved.org/');
+  assert.deepEqual(result.pending.map(x => x.draft.url), ['https://example.org/a','https://example.org/b']);
+  assert.equal(result.existing, 1);
+  assert.equal(result.skipped, 1);
+  assert.ok(!JSON.stringify(result).includes('secret'));
+});
+test('inbox checks saved state by normalized URL with filename fallback', () => {
+  const notes = [{path:'Nested/item.md',basename:'item',properties:{url:'https://EXAMPLE.org'}}];
+  assert.equal(clippingInbox(notes, () => false).pending[0].draft.title,'item');
+  assert.equal(clippingInbox(notes, url => url === 'https://example.org/').pending.length,0);
+});
+
+import { filterClippings } from '../.test-build/model.mjs';
+import { readFileSync as readTemplate } from 'node:fs';
+test('clipping search reaches later pages and clears without mutating order', () => {
+  const items = Array.from({length:85}, (_,i)=>({path:'Folder/'+i+'.md',draft:{title:'Résumé '+i,url:'https://example.org/#'+i}}));
+  for(const term of ['  RÉSUMÉ 84 ','folder/84.md','#84']) assert.deepEqual(filterClippings(items,term),[items[84]]);
+  assert.equal(filterClippings(items,'missing').length,0);
+  assert.equal(filterClippings(items,'  ').length,85);
+});
+test('optional clipper template creates inbox notes without full page capture', () => {
+  const t=JSON.parse(readTemplate(new URL('../docs/OpenMarks-Clipper.json',import.meta.url),'utf8'));
+  assert.deepEqual([t.behavior,t.path,t.noteContentFormat,t.triggers],['create','Clippings','{{selection}}',[]]);
+  assert.deepEqual(Object.fromEntries(t.properties.map(p=>[p.name,p.value])),{title:'{{title}}',source:'{{url}}'});
+});

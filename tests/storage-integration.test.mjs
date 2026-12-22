@@ -329,3 +329,37 @@ test('repeated edits preserve the number of trailing newlines',async()=>{
  for(let i=0;i<3;i++){const item=store.get(first.id);await store.update(item.id,{notes:item.notes},item.notes);}
  assert.equal(files.get(first.path).content,original);
 });
+
+test('Append preserves original bytes, including YAML and indented notes, and blocks stale retries', async () => {
+ const {app,files}=fakeApp();const store=new BookmarkStore(app);
+ const item=await store.create({url:'https://example.org/append',notes:'    private\n\nNotes'});
+ const file=files.get(item.path);
+ const before=file.content;
+ const addition='## Captured excerpt\n\n```\nsecond\n```';
+ await store.appendPassage(item,addition);
+ assert.ok(file.content.startsWith(before));assert.ok(file.content.endsWith(addition+'\n'));
+ const after=file.content;
+ await assert.rejects(store.appendPassage(item,addition),/changed/);
+ assert.equal(file.content,after);
+ const latest=store.get(item.id);
+ file.content=file.content.replace('/append','/moved');
+ await assert.rejects(store.appendPassage(latest,addition),/changed/);
+ assert.equal(file.content,after.replace('/append','/moved'));
+});
+
+test('Set, change, reload and clear a review date while preserving the body and unrelated properties',async()=>{
+  const {app,files}=fakeApp(),store=new BookmarkStore(app);
+  const first=await store.create({url:'https://example.org/review',notes:'Keep these annotations.'});
+  const file=files.get(first.path);
+  assert.doesNotMatch(file.content,/openmarks_review_date/);
+  file.content=file.content.replace('"type":','"review_date": "custom", "type":');
+  await store.update(first.id,{openmarks_review_date:'2027-06-15'});
+  const reopened=new BookmarkStore(app);await reopened.load();
+  assert.equal(reopened.get(first.id).openmarks_review_date,'2027-06-15');
+  await reopened.update(first.id,{openmarks_review_date:'2027-07-04'});
+  await assert.rejects(store.update(first.id,{openmarks_review_date:''}),/changed outside/);
+  await reopened.update(first.id,{openmarks_review_date:''});
+  assert.doesNotMatch(file.content,/openmarks_review_date/);
+  assert.match(file.content,/"review_date": "custom"/);
+  assert.match(file.content,/Keep these annotations/);
+});

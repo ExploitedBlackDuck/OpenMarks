@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {Plugin,DashboardView,CaptureModal,registeredVaultId} from '../.test-build/application.mjs';
+import {Plugin,DashboardView,CaptureModal,registeredVaultId,BookmarkDetailsModal,BookmarkHelpModal} from '../.test-build/application.mjs';
 import {fakeApp} from './vault-fixture.mjs';
 import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler} from './obsidian-mock.mjs';
 
@@ -34,6 +34,8 @@ test('startup gates the picker and capture; creation and real card redraw share 
  app.vault.create=async(...args)=>{const f=await create(...args);handlers.create(f);return f;};
  app.vault.adapter={writeBinary:async(path)=>files.set(path,new TFile(path))};app.vault.getResourcePath=f=>f.path;
  await plugin.onload();
+ assert.equal(Platform.isDesktopApp,false);
+ assert.equal(commands['browser-extensions'],undefined);
  let ready=false;plugin.initialization.then(()=>ready=true);await wait();assert.equal(ready,false);
  layout();await plugin.initialization;assert.equal(ready,true);assert.ok(commands['open-bookmark']);assert.equal(commands['open-bookmark'].hotkeys,undefined);
  const calls=[];let releaseMetadata;
@@ -202,4 +204,316 @@ test('disabling retrieval and clearing the cache release retry timers',async t=>
    plugin.faviconRetryTimers.set('https://example.org',setTimeout(()=>{},60000));
    await action();assert.equal(plugin.faviconRetryTimers.size,0);
  }
+});
+
+test('bookmark details separates the saved passage from private notes and copies three distinct links', async t => {
+  const { captureBody } = await import('../.test-build/capture.mjs');
+  const passage = 'First 🧪 line\n\n```\n![private](image)\nLast line';
+  const item = { title: 'A [source]', url: 'https://example.org/a(b)?q=a+b&v=2#part',
+    collection: 'Lab', tags: ['test'], path: 'Bookmarks/source.md', notes: captureBody(passage, 'PRIVATE notes') };
+  const file = new TFile(item.path);
+  const app = { vault: { getAbstractFileByPath: () => file }, fileManager: {
+    generateMarkdownLink(target, from, subpath, alias) {
+      assert.equal(target, file); assert.equal(alias, item.title); return '[[Bookmarks/source|A source]]';
+    }
+  }};
+  const copied = [];
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async value => copied.push(value) } } });
+  t.after(() => { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; });
+  const modal = new BookmarkDetailsModal(app, item);
+  const render = () => {
+    for (const key of ['contentEl', 'modalEl', 'titleEl']) modal[key] = document.createElement('div');
+    modal.onOpen();
+    return [...modal.contentEl.querySelectorAll('button')];
+  };
+  const buttons = render();
+  assert.match(modal.contentEl.textContent, /PRIVATE notes/);
+  assert.equal(modal.contentEl.querySelector('img'), null);
+  assert.deepEqual(buttons.map(b => b.textContent), ['Copy as Markdown link','Copy passage with source','Copy link to bookmark note']);
+  for (const button of buttons) button.click();
+  const link = '[A \\[source\\]](<https://example.org/a(b)?q=a+b&amp;v=2#part>)';
+  assert.deepEqual(copied, [link, ['````', passage, '````', '', link].join('\n'), '[[Bookmarks/source|A source]]']);
+  item.notes = captureBody('One line', 'PRIVATE notes').replace('One line\n```', 'One line\n  ```` ');
+  render()[1].click();
+  assert.equal(copied.at(-1), ['```', 'One line', '```', '', link].join('\n'));
+  item.notes = '## Captured excerpt\n\n```\nunclosed\nPRIVATE';
+  assert.equal(render().length, 2);
+  assert.match(modal.contentEl.textContent, /Personal notes/);
+});
+
+test('quick start and version notes render offline from bundled content', () => {
+  for (const quick of [true,false]) {
+    const modal = new BookmarkHelpModal({},quick);
+    modal.titleEl = document.createElement('h2'); modal.contentEl = document.createElement('div');
+    modal.onOpen();
+    assert.match(modal.titleEl.textContent, quick ? /quick start/ : /0\.3\.0/);
+    assert.match(modal.contentEl.textContent, /Bookmark details|bookmark’s actions menu/);
+    assert.equal(modal.contentEl.querySelectorAll('li').length, quick ? 5 : 0);
+  }
+});
+
+test('The dashboard limits initial rendering and combines exact site and tag filters',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=Array.from({length:105},(_,n)=>makeBookmark({url:'https://'+(n===1?'docs.':'')+'example.org/'+n,tags:n<4?['Guide']:[]}));
+ const view=new DashboardView({}, {store:{all:()=>items, issues:[]}, displayMode:'comfortable', faviconProgressText:''});
+ view.app=fakeApp().app;
+ const root=view.contentEl=document.createElement('div');
+ await view.render();
+ const count=()=>root.querySelectorAll('.openmarks-favicon').length;
+ assert.equal(count(),100);
+ root.querySelector('.openmarks-grid > button').click();
+ assert.equal(count(),105);
+ const choose=(field,value)=>{
+   const select=root.querySelector('[aria-label="Filter by '+field+'"]');
+   select.value=value;
+   select.dispatchEvent(new document.defaultView.Event('change'));
+ };
+ choose('tag','guide');assert.equal(count(),4);
+ choose('domain','example.org');assert.equal(count(),3);
+ root.querySelector('[data-filter="All bookmarks"]').click();
+ assert.equal(count(),100);
+});
+
+test('XBEL preview displays differences and commits only new bookmarks after confirmation',async()=>{
+ globalThis.DOMParser=document.defaultView.DOMParser;
+ const {ImportModal}=await import('../.test-build/ui.mjs');
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const saved=makeBookmark({title:'Original',url:'https://example.org/1',notes:'private annotation'});
+ const creates=[];
+ let locked=false;
+ const modal=new ImportModal({},{
+   beginImport:()=>locked=true,endImport:()=>locked=false,
+   store:{all:()=>[saved],create:async draft=>{creates.push(draft);return makeBookmark(draft);}},
+   deferFavicons(){},async refresh(){}
+ });
+ modal.titleEl=document.createElement('h2');modal.modalEl=document.createElement('div');
+ const body=modal.contentEl=document.createElement('div');
+ modal.onOpen();
+ const input=body.querySelector('input');
+ const xml='<xbel><bookmark href="https://example.org/1"><title>Renamed</title></bookmark><bookmark href="https://example.org/2"><title>New</title></bookmark></xbel>';
+ input.files=[{name:'sample.xbel',size:xml.length,text:async()=>xml}];
+ input.dispatchEvent(new document.defaultView.Event('change'));
+ await wait();
+ assert.equal(creates.length,0);
+ assert.match(body.textContent,/Saved · Original/);
+ assert.match(body.textContent,/Incoming · Renamed/);
+ assert.doesNotMatch(body.textContent,/private annotation/);
+ body.querySelector('.mod-cta').click();
+ await wait();
+ assert.deepEqual(creates.map(x=>x.url),['https://example.org/2']);
+ assert.equal(saved.notes,'private annotation');
+ assert.equal(locked,false);
+});
+test('Saved searches restore filters across dashboard sessions and handle missing tags',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=[makeBookmark({url:'https://example.org/a',tags:['Guide']}),makeBookmark({url:'https://example.org/b'})];
+ let stored;
+ const open=async()=>{
+ const view=new DashboardView({}, {store:{all:()=>items, issues:[]},displayMode:'list',faviconProgressText:''});
+ view.app={loadLocalStorage:()=>structuredClone(stored),saveLocalStorage:(k,v)=>stored=structuredClone(v)};
+ view.contentEl=document.createElement('div');await view.render();return view.contentEl;
+ };
+ let root=await open();
+ const select=root.querySelector('[aria-label="Filter by tag"]');select.value='guide';select.dispatchEvent(new document.defaultView.Event('change'));
+ root.querySelector('[aria-label="Search name"]').value='Saved guides';
+ root.querySelector('.openmarks-saved button').click();
+ assert.equal(stored.length,1);
+ root=await open();
+ const apply=()=>[...root.querySelectorAll('.openmarks-saved button')].find(b=>b.textContent==='Saved guides').click();
+ apply();assert.equal(root.querySelectorAll('.openmarks-favicon').length,1);
+ items.shift();apply();assert.equal(root.querySelectorAll('.openmarks-favicon').length,0);
+ root.querySelector('[aria-label="Clear saved search"]').click();assert.equal(root.querySelectorAll('.openmarks-favicon').length,1);
+ root.querySelector('[aria-label="Remove saved search Saved guides"]').click();assert.deepEqual(stored,[]);
+});
+
+test('Reading lists keep page two, follow the current order and omit annotations',async t=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=Array.from({length:105},(_,n)=>makeBookmark({url:'https://example.org/'+n+'#page',title:'Link '+n,notes:'private annotation'}));
+ const view=new DashboardView({}, {store:{all:()=>items, issues:[]},displayMode:'list',faviconProgressText:''});
+ view.app=fakeApp().app;
+ const root=view.contentEl=document.createElement('div');
+ const copied=[];
+ const prior=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async text=>copied.push(text)}}});
+ t.after(()=>prior?Object.defineProperty(globalThis,'navigator',prior):delete globalThis.navigator);
+ await view.render();
+ root.querySelector('.openmarks-grid > button').click();
+ root.querySelector('.openmarks-select-button').click();
+ const select=n=>{const c=root.querySelector('[aria-label="Select Link '+n+'"]');c.checked=true;c.dispatchEvent(new document.defaultView.Event('change'));};
+ select(104);select(0);
+ await view.render();
+ assert.equal(root.querySelectorAll('.openmarks-favicon').length,105);
+ assert.equal(root.querySelector('[aria-label="Select Link 104"]').checked,true);
+ const copy=()=>[...root.querySelectorAll('button')].find(b=>b.textContent==='Copy reading list').click();
+ copy();await wait();
+ assert.deepEqual(copied,['- [Link 0](<https://example.org/0#page>)\n- [Link 104](<https://example.org/104#page>)']);
+ const search=root.querySelector('.openmarks-search');search.value='Link 104';search.dispatchEvent(new document.defaultView.Event('input'));copy();await wait();
+ assert.equal(copied.length,1);
+});
+
+test('Duplicate capture requires an explicit preview and confirmation before append',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const saved=makeBookmark({url:'https://example.org/demo',notes:'private notes'});
+ const calls=[];
+ const host={defaultCollection:'Research',store:{findByUrl:()=>saved,findAllByUrl:()=>[saved],appendPassage:async(...args)=>calls.push(args)},refresh:async()=>{}};
+ const m=new CaptureModal({vault:{getName:()=> 'Test'}},host,{url:saved.url,title:'New title',excerpt:'a \n```\nb'});
+ for (const k of ['modalEl','contentEl','titleEl'])m[k]=document.createElement('div');
+ m.onOpen();
+ const click=text=>[...m.contentEl.querySelectorAll('button')].find(b=>b.textContent===text).click();
+ click('Preview additional passage');assert.equal(calls.length,0);
+ assert.doesNotMatch(m.contentEl.textContent,/private notes/);
+ click('Append passage');await wait();
+ assert.equal(calls.length,1);assert.equal(calls[0][0],saved);
+ assert.match(calls[0][1],/````\na \n```\nb\n````/);
+});
+
+function referenceFixture(paths) {
+  const item = { path:'Bookmarks/source.md', title:'Paper', domain:'www.example.org',
+    url:'https://www.example.org/article', notes:'', tags:[] };
+  const files = new Map([item.path,...paths].map(path => [path,new TFile(path)]));
+  const resolvedLinks = Object.fromEntries([...files.keys(),'gone.md'].map(path => [path,{[item.path]:2}]));
+  const opened = [];
+  const app = { vault:{getAbstractFileByPath:path=>files.get(path)}, metadataCache:{resolvedLinks},
+    workspace:{getLeaf:kind=>({openFile:async file=>opened.push([kind,file.path])})} };
+  const modal = new BookmarkDetailsModal(app,item,domain=>opened.push(domain));
+  modal.close = () => {};
+  for (const key of ['contentEl','modalEl','titleEl']) modal[key]=document.createElement('div');
+  return {modal,files,opened,app,root:modal.contentEl};
+}
+
+test('References count distinct Markdown sources, exclude self and missing files, and open the exact path',async()=>{
+  const {modal,files,opened,root}=referenceFixture(['B/Note.md','A/Note.md','Other.canvas']);
+  modal.onOpen();
+  const buttons=[...root.querySelectorAll('.openmarks-reference')];
+  assert.deepEqual(buttons.map(b=>b.textContent),['A/Note.md','B/Note.md']);
+  files.delete('A/Note.md');
+  buttons[0].click();
+  buttons[1].click();
+  await Promise.resolve();
+  assert.deepEqual(opened,[['tab','B/Note.md']]);
+});
+
+test('References paginate in groups of 25 without losing entries or parsing note names as HTML',()=>{
+  const {modal,root}=referenceFixture([...Array.from({length:50},(_,i)=>i+'.md'),'<img>.md']);
+  modal.onOpen();
+  const list=root.querySelector('.openmarks-references');
+  assert.equal(list.querySelectorAll('.openmarks-reference').length,25);
+  for(const n of [50,51]){
+    [...list.querySelectorAll('button')].find(b=>b.textContent==='Show more notes').click();
+    assert.equal(list.querySelectorAll('.openmarks-reference').length,n);
+  }
+  assert.equal(list.querySelector('img'),null);
+  assert.equal(list.querySelectorAll('button').length,51);
+});
+
+test('More from this site passes the exact hostname even when the link index is unavailable',()=>{
+  const {modal,root,app,opened}=referenceFixture([]);
+  delete app.metadataCache;
+  modal.onOpen();
+  assert.match(root.textContent,/index is unavailable/);
+  root.querySelector('.openmarks-more-site').click();
+  assert.deepEqual(opened,['www.example.org']);
+});
+
+async function duplicateCaptureFixture() {
+  const {makeBookmark}=await import('../.test-build/model.mjs');
+  const {captureBody}=await import('../.test-build/capture.mjs');
+  const saved=makeBookmark({url:'https://example.org/item#p',title:'Saved title',tags:['alpha'],
+    notes:captureBody('Saved excerpt','Private annotation')});
+  const matches=[saved],calls=[];
+  const host={defaultCollection:'Lab',store:{findByUrl:url=>url===saved.url?saved:undefined,
+    findAllByUrl:()=>matches,appendPassage:async(...args)=>calls.push(args)},refresh:async()=>{}};
+  const m=new CaptureModal({vault:{getName:()=> 'Test'}},host,{url:saved.url,title:'<img src=x>',excerpt:'New excerpt'});
+  for(const k of ['modalEl','contentEl','titleEl'])m[k]=document.createElement('div');
+  m.onOpen();
+  const root=m.contentEl;
+  const click=text=>[...root.querySelectorAll('button')].find(b=>b.textContent===text).click();
+  return {root,click,matches,calls};
+}
+
+test('Compare capture renders untrusted titles as text and removes private text on hide and close',async()=>{
+  const {root,click,calls}=await duplicateCaptureFixture();
+  click('Compare bookmarks');
+  assert.equal(root.querySelectorAll('img').length,0);
+  const table=root.querySelector('table');
+  for(const s of ['Saved title','<img src=x>','alpha','#p'])assert.ok(table.textContent.includes(s));
+  assert.doesNotMatch(table.textContent,/Private annotation|Saved excerpt|New excerpt/);
+  click('Show excerpts and notes');
+  for(const s of ['Private annotation','Saved excerpt','New excerpt'])assert.ok(table.textContent.includes(s));
+  click('Hide excerpts and notes');
+  assert.doesNotMatch(root.textContent,/Private annotation/);
+  click('Show excerpts and notes');click('Close comparison');
+  assert.equal(root.querySelector('table'),null);
+  assert.equal(calls.length,0);
+});
+
+test('Changing a capture invalidates its comparison and blocks a stale append after a second match',async()=>{
+  const {root,click,matches,calls}=await duplicateCaptureFixture();
+  click('Compare bookmarks');click('Show excerpts and notes');
+  const title=root.querySelector('input');
+  title.value='Edited';
+  title.dispatchEvent(new document.defaultView.Event('input',{bubbles:true}));
+  assert.equal(root.querySelector('table'),null);
+  click('Preview additional passage');
+  matches.push({...matches[0],id:'second'});
+  click('Append passage');await wait();
+  assert.equal(calls.length,0);
+  assert.match(root.textContent,/Review it again/);
+});
+
+test('dashboard reuses unchanged cards but replaces edited and removed results',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=['One','Two'].map(title=>makeBookmark({title,url:'https://example.org/'+title}));
+ const view=new DashboardView({}, {store:{all:()=>items,issues:[]},displayMode:'list',faviconProgressText:''});
+ view.app=fakeApp().app;
+ const root=view.contentEl=document.createElement('div');
+ await view.render();
+ const input=root.querySelector('.openmarks-search');
+ const filter=value=>{input.value=value;input.dispatchEvent(new document.defaultView.Event('input'));};
+ const first=root.querySelector('.openmarks-title');
+ filter('missing');assert.equal(root.querySelector('.openmarks-title'),null);
+ filter('');assert.equal(root.querySelector('.openmarks-title'),first);
+ items[0]={...items[0],title:'Updated'};items.pop();filter('');
+ assert.equal(root.querySelectorAll('.openmarks-title').length,1);
+ assert.equal(root.querySelector('.openmarks-title').textContent,'Updated');
+ assert.notEqual(root.querySelector('.openmarks-title'),first);
+});
+test('dashboard drops cards across collection changes and resets selection controls',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=[makeBookmark({title:'One',url:'https://example.org/',collection:'Reading'})];
+ const view=new DashboardView({}, {store:{all:()=>items,issues:[]},displayMode:'list',faviconProgressText:''});
+ view.app=fakeApp().app;
+ const root=view.contentEl=document.createElement('div');
+ await view.render();
+ const label=()=>root.querySelector('.openmarks-grid .openmarks-collection');
+ assert.ok(label());
+ root.querySelector('[data-filter="Reading"]').click();assert.equal(label(),null);
+ root.querySelector('[data-filter="All bookmarks"]').click();assert.ok(label());
+ root.querySelector('.openmarks-select-button').click();assert.ok(root.querySelector('.openmarks-selection'));
+ root.querySelector('.openmarks-select-button').click();assert.equal(root.querySelector('.openmarks-selection'),null);
+});
+
+test('paged bookmarks keep unique controls, actions and favorite state',async()=>{
+ const {makeBookmark}=await import('../.test-build/model.mjs');
+ const items=Array.from({length:101},(_,i)=>makeBookmark({title:'Page '+i,url:'https://example.org/'+i,favorite:i%2===0}));
+ const calls=[];
+ const view=new DashboardView({}, {store:{all:()=>items,issues:[],update:async(id,patch)=>calls.push([id,patch])},refresh:()=>{},displayMode:'list',faviconProgressText:''});
+ view.app=fakeApp().app;
+ const root=view.contentEl=document.createElement('div');
+ await view.render();
+ const more=root.querySelector('.openmarks-grid > button');
+ more.click();more.click();
+ const buttons=[...root.querySelectorAll('.openmarks-grid [aria-pressed]')];
+ assert.equal(buttons.length,101);
+ assert.equal(root.querySelector('.openmarks-grid > button'),null);
+ for(const button of buttons){
+   const item=items.find(x=>button.dataset.focusKey==='bookmark:'+x.id+':favorite');
+   assert.ok(button.title.includes(item.title));
+   assert.equal(button.getAttribute('aria-pressed'),String(item.favorite));
+   assert.equal(button.classList.contains('is-favorite'),item.favorite);
+   button.click();
+   assert.deepEqual(calls.at(-1),[item.id,{favorite:!item.favorite}]);
+ }
+ assert.equal(calls.length,101);
 });
