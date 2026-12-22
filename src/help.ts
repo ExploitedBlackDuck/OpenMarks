@@ -5,7 +5,7 @@ export class BookmarkHelpModal extends Modal {
   constructor(app: App, private quickStart: boolean) { super(app); }
   onOpen(): void {
     this.contentEl.empty();
-    this.titleEl.setText(this.quickStart ? 'Five-minute quick start' : 'What’s new in OpenMarks 0.3.1');
+    this.titleEl.setText(this.quickStart ? 'Five-minute quick start' : 'What’s new in OpenMarks 0.3.2');
     if (!this.quickStart) {
       this.contentEl.createEl('p', { text: 'On desktop, open Settings → OpenMarks → Browser Extensions to prepare a local extension and pair it with this vault.' });
       this.contentEl.createEl('p', { text: 'Import previews put ambiguous URLs and changed metadata first. When several saved bookmarks share a URL, OpenMarks shows the match count and skips that URL. Only new URLs are added.' });

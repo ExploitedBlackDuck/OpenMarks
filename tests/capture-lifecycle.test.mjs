@@ -2,12 +2,14 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {Plugin,DashboardView,CaptureModal,registeredVaultId,BookmarkDetailsModal,BookmarkHelpModal} from '../.test-build/application.mjs';
+import {Plugin,DashboardView,CaptureModal,prepareExtension,registeredVaultId,BookmarkDetailsModal,BookmarkHelpModal} from '../.test-build/application.mjs';
 import {fakeApp} from './vault-fixture.mjs';
 import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler,setApiVersion} from './obsidian-mock.mjs';
 
 const {document,HTMLElement,HTMLSelectElement}=parseHTML('<html><body></body></html>');
 globalThis.window=globalThis;
+globalThis.createDiv=()=>document.createElement('div');
+document.adoptNode ??= node=>node;
 Object.assign(HTMLElement.prototype,{
   createEl(tag,opts={}){const e=document.createElement(tag);if(opts.cls)e.className=opts.cls;if(opts.text)e.textContent=opts.text;if(opts.value)e.value=opts.value;for(const [k,v] of Object.entries(opts.attr??{}))e.setAttribute(k,v);this.append(e);return e;},
   createDiv(opts){return this.createEl('div',opts);},createSpan(opts){return this.createEl('span',opts);},
@@ -87,10 +89,7 @@ test('a URI received before preferences and layout waits for the loaded index',a
  t.after(()=>{Modal.prototype.open=originalOpen;Platform.isDesktopApp=false;delete window.require;plugin.onunload();});
  Platform.isDesktopApp=true;
  const id='0123456789abcdef';
- window.require=name=>({
-   'fs/promises':{readFile:()=>JSON.stringify({vaults:{[id]:{path:'/vault'}}}),realpath:async p=>p},
-   os:{homedir:()=>'/test'},process:{platform:'darwin'},path:{join:(...parts)=>parts.join('/')}
- }[name]);
+ app.appId=id;
  app.vault.getName=()=> 'Same name';app.vault.adapter=Object.assign(new FileSystemAdapter(),{getBasePath:()=>'/vault'});
  app.vault.on=()=>{};app.workspace={onLayoutReady(fn){layout=fn;},getLeavesOfType(){return [];}};
  plugin.loadData=()=>new Promise(r=>loadPrefs=r);plugin.saveData=()=>assert.fail('capture changed preferences');
@@ -155,23 +154,21 @@ test('queued waves share one origin backoff and retry surviving sibling bookmark
  retry();assert.deepEqual(retried,['1','2','3','4','5','6']);
 });
 
-test('a hanging or unreadable registry alias cannot authorize capture',async t=>{
- t.mock.method(window,'setTimeout',fn=>setImmediate(fn));
- const id='0123456789abcdef'; const other='123456789abcdef0';
- const adapter=Object.assign(new FileSystemAdapter(),{getBasePath:()=>'/vault'});
- const {app}=fakeApp();app.vault.adapter=adapter;Platform.isDesktopApp=true;
- let alias=()=>new Promise(()=>{});
- window.require=name=>({
-  'fs/promises':{readFile:async()=>JSON.stringify({vaults:{[id]:{path:'/vault'},[other]:{path:'/alias'}}}),realpath:p=>p==='/alias'?alias():Promise.resolve(p)},
-  os:{homedir:()=>'/test'},process:{platform:'darwin'},path:{join:(...parts)=>parts.join('/')}
- }[name]);
- t.after(()=>{Platform.isDesktopApp=false;delete window.require;});
- assert.equal(await registeredVaultId(app),null);
- alias=async()=>{throw Object.assign(Error('unreadable'),{code:'EACCES'});};
- assert.equal(await registeredVaultId(app),null);
- alias=async()=>'/vault';assert.equal(await registeredVaultId(app),null);
- alias=async()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});};
- assert.equal(await registeredVaultId(app),id);
+test('desktop capture uses only the current app ID and fails closed',t=>{
+ const {app}=fakeApp();
+ app.vault.adapter=new FileSystemAdapter();
+ Platform.isDesktopApp=true;
+ t.after(()=>{Platform.isDesktopApp=false;});
+ for(const id of [undefined,null,123,'','Same name','0123456789abcdeZ', ['0123456789abcdef']]){
+   app.appId=id;assert.equal(registeredVaultId(app),null);
+ }
+ app.appId='0123456789abcdef';
+ assert.equal(registeredVaultId(app),app.appId);
+ Platform.isDesktopApp=false;
+ assert.equal(registeredVaultId(app),null);
+ Platform.isDesktopApp=true;
+ Object.defineProperty(app,'appId',{get(){throw Error('unavailable')}});
+ assert.equal(registeredVaultId(app),null);
 });
 
 test('manual refresh attempts a failing origin once per command, including with consent off',async t=>{
@@ -534,4 +531,38 @@ test('paged bookmarks keep unique controls, actions and favorite state',async()=
    assert.deepEqual(calls.at(-1),[item.id,{favorite:!item.favorite}]);
  }
  assert.equal(calls.length,101);
+});
+
+test('preview exports stay inside a fresh vault folder and write the manifest last',async()=>{
+ const folders=new Set();
+ const files=new Map();
+ const vault={
+  adapter:Object.assign(new FileSystemAdapter(),{getFullPath:path=>'/test/'+path}),
+  async createFolder(name){assert.match(name,/^OpenMarks-(Firefox|Chromium|Safari)-[a-f0-9-]+$/);assert.ok(!folders.has(name));folders.add(name);},
+  async createBinary(path,data){
+    const [folder,file,...rest]=path.split('/');
+    assert.ok(folders.has(folder)&&file&&rest.length===0&&!files.has(path));
+    files.set(path,Buffer.from(data));
+  }
+ };
+ for(const name of ['Chromium','Safari','Firefox','Firefox']){
+   files.clear();
+   const folder=(await prepareExtension(name,{vault})).slice('/test/'.length);
+   assert.equal(files.size,10);
+   assert.equal([...files.keys()].at(-1),folder+'/manifest.json');
+   const manifest=JSON.parse(files.get(folder+'/manifest.json'));
+   assert.equal(Boolean(manifest.browser_specific_settings),name==='Firefox');
+   assert.deepEqual(files.get(folder+'/popup.mjs'),readFileSync('browser/popup.mjs'));
+ }
+ await assert.rejects(prepareExtension('../invalid',{vault}),/Unknown browser/);
+ assert.equal(folders.size,4);
+});
+
+test('a failed preview export never finishes a loadable manifest',async()=>{
+ const writes=[];
+ const vault={adapter:new FileSystemAdapter(),async createFolder(){},
+  async createBinary(path){writes.push(path);throw Error('full');}};
+ await assert.rejects(prepareExtension('Firefox',{vault}),/full/);
+ assert.equal(writes.length,1);
+ assert.ok(!writes[0].endsWith('manifest.json'));
 });

@@ -1,4 +1,4 @@
-# OpenMarks 0.3.1 installation
+# OpenMarks 0.3.2 installation
 
 By LanternSquid.
 
@@ -6,9 +6,9 @@ Requires Obsidian 1.7.2 or newer. Saved searches require 1.8.7 or newer.
 
 ## Choose a download
 
-[Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-0.3.1.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-demo-vault-0.3.1.zip) · [macOS installer](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-macos-installer-0.3.1.zip)
+[Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-0.3.2.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-demo-vault-0.3.2.zip) · [macOS installer](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-macos-installer-0.3.2.zip)
 
-**Optional browser extension previews** · [Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
+**Optional browser extension previews** · [Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-safari-0.3.2.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-chromium-0.3.2.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-firefox-0.3.2.zip)
 
 [Install and pair a browser](docs/Browser-Extensions.md) after enabling the desktop plugin.
 
@@ -16,7 +16,7 @@ Start in a separate vault. This build is distributed as a ZIP. Keep a backup bef
 
 ## Try the isolated demo vault
 
-1. Unzip `openmarks-demo-vault-0.3.1.zip`.
+1. Unzip `openmarks-demo-vault-0.3.2.zip`.
 2. In Obsidian, choose **Open another vault** and then **Open folder as vault**.
 3. Select the `OpenMarks Demo Vault` folder.
 4. Trust and enable the included OpenMarks community plugin when Obsidian asks.
@@ -28,7 +28,7 @@ The demo vault contains 100 sample records across eight top-level collections. I
 
 ### macOS installer
 
-1. Unzip `openmarks-macos-installer-0.3.1.zip`.
+1. Unzip `openmarks-macos-installer-0.3.2.zip`.
 2. Run `install-openmarks.command` and select the target vault.
 3. In Obsidian, open **Settings → Community plugins** and enable OpenMarks.
 
@@ -36,7 +36,7 @@ The installer copies `main.js`, `manifest.json`, and `styles.css`. Compressed sa
 
 ### Manual install
 
-1. Unzip `openmarks-0.3.1.zip`.
+1. Unzip `openmarks-0.3.2.zip`.
 2. Copy the `openmarks` folder into `<vault>/.obsidian/plugins/`.
 3. Enable OpenMarks under **Settings → Community plugins**.
 
@@ -77,6 +77,6 @@ Bookmark notes are stored in `_openmarks/bookmarks/`. Cached favicons, optional 
 
  Copy the vault-specific bookmarklet from Browser capture in settings. Assign the optional Open bookmark shortcut in Hotkeys.
 
-Copy the bookmarklet again after installing this release to pick up browser-side title and passage handling. The destination check reads Obsidian’s desktop vault registry asynchronously. If that registry changes format or identifies multiple matching vaults, capture stops. Mobile capture and Windows and Linux handoff remain unverified.
+Copy the bookmarklet again after installing this release to pick up browser-side title and passage handling. OpenMarks uses the vault ID supplied by the receiving desktop window. Capture stops if the ID is unavailable, malformed or mismatched. Mobile capture and Windows and Linux handoff remain unverified.
 
 If OpenMarks cannot identify a unique destination, check whether previously registered vaults are on a disconnected share or locked volume. Reconnect the volume or remove the stale vault registration using Obsidian’s vault switcher, then try Copy bookmarklet again. Existing unversioned 0.2.14 bookmarklets still work. New copies include capture format version 1.

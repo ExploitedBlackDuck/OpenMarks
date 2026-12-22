@@ -5,7 +5,7 @@ declare module 'obsidian' {
   export class TFolder extends TAbstractFile { children: TAbstractFile[]; }
   export class TFile extends TAbstractFile { }
   export interface FrontMatterCache { [key: string]: any; }
-  export class FileSystemAdapter { getBasePath(): string; }
+  export class FileSystemAdapter { getBasePath(): string; getFullPath(path:string): string; }
   export interface Vault {
     getName(): string;
     configDir: string;
@@ -16,6 +16,7 @@ declare module 'obsidian' {
     cachedRead(file: TFile): Promise<string>;
     process(file: TFile, callback: (data: string) => string): Promise<string>;
     create(path: string, data: string): Promise<TFile>;
+    createBinary(path:string, data:ArrayBuffer):Promise<TFile>;
     createFolder(path: string): Promise<void>;
     adapter: { read(path: string): Promise<string>; writeBinary(path: string, data: ArrayBuffer): Promise<void>; exists(path: string): Promise<boolean>; remove(path: string): Promise<void> };
     on(name: 'create' | 'modify' | 'delete', callback: (file: TAbstractFile) => void): EventRef;
@@ -96,3 +97,5 @@ interface HTMLElement {
     createSpan(options?: { cls?: string; text?: string; attr?: Record<string, string> }): HTMLSpanElement;
     createEl<K extends keyof HTMLElementTagNameMap>(tag: K, options?: { cls?: string; text?: string; value?: string; attr?: Record<string, string> }): HTMLElementTagNameMap[K];
 }
+
+declare function createDiv(): HTMLDivElement;

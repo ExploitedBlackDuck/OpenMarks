@@ -2,7 +2,7 @@
 
 Save a web page as a Markdown note. Find it later by title, collection, tag or a passage you remember. Each bookmark lives in your vault and stays readable without the plugin.
 
-**0.3.1** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-0.3.1.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-demo-vault-0.3.1.zip) · [Installation and rollback](INSTALLATION.md)
+**0.3.2** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-0.3.2.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-demo-vault-0.3.2.zip) · [Installation and rollback](INSTALLATION.md)
 
 Requires Obsidian 1.7.2 or newer. Back up your vault before upgrading. The demo vault lets you try OpenMarks with 100 sample bookmarks.
 
@@ -14,9 +14,9 @@ Found a bug? [Open a GitHub issue](https://github.com/ExploitedBlackDuck/OpenMar
 
 Search your vault from the browser and open a result in a new tab. Choose **Save tab** to send the current page to desktop Obsidian. These optional previews run on the same computer as your open vault.
 
-[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
+[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-safari-0.3.2.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-chromium-0.3.2.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.2/openmarks-firefox-0.3.2.zip)
 
-In **Settings → OpenMarks → Browser Extensions**, choose your browser and **Prepare extension**. You can skip the ZIP download if you use this option. Finish installation in the browser, then choose **Pair browser** in Obsidian. [Follow the illustrated setup guide](docs/Browser-Extensions.md).
+In **Settings → OpenMarks → Browser Extensions**, choose your browser and **Prepare extension**. This creates a folder in your vault that may sync. Move it outside the vault before loading it. Use the ZIP instead to keep extension files out of your vault. Finish installation in the browser, then choose **Pair browser** in Obsidian. [Follow the illustrated setup guide](docs/Browser-Extensions.md).
 
 | Find a saved bookmark | Save the current page |
 | --- | --- |
@@ -24,9 +24,9 @@ In **Settings → OpenMarks → Browser Extensions**, choose your browser and **
 
 The popup screenshots use sample data. We tested Chrome and Firefox on macOS. Safari is an unsigned temporary preview. We’re still checking custom collections and opening the exact saved result in Safari. We welcome [test results](docs/Beta-Testing.md) from Windows, Linux and mobile users. Mobile testing covers the plugin only.
 
-## What’s new in 0.3.1
+## What’s new in 0.3.2
 
-This patch keeps the dashboard available on Obsidian 1.7.2 and later. Saved searches require 1.8.7 or later. The patch also updates the HTML parser used for page metadata.
+Bookmarklet capture now checks the receiving window’s vault ID without reading the desktop registry. Browser previews now export to the current vault. Move the folder outside the vault before loading it. The dashboard renders bookmark cards in batches.
 
 ## Bookmark workflows
 
@@ -123,7 +123,7 @@ If the bookmark is missing, check whether its Markdown file reached the second d
 
 ## Advanced installation
 
-The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.3.1.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.3.1.zip` into `<vault>/.obsidian/plugins/openmarks/`.
+The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.3.2.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.3.2.zip` into `<vault>/.obsidian/plugins/openmarks/`.
 
 The installer and Community plugin package contain only `main.js`, `manifest.json`, and `styles.css`. Compressed sample data is bundled inside `main.js` and decoded only when you choose the sample library. It does not add sample notes at startup.
 
@@ -153,7 +153,7 @@ Bookmarks, notes, cached icons, and any existing cached previews remain in the O
 
 In OpenMarks settings, find **Browser capture** and choose **Copy bookmarklet**. Create a bookmark in Brave and paste the copied text into its URL field. Select a passage on an HTTP or HTTPS page and click the bookmark. Allow Brave to open Obsidian. Check the vault name beside **Save bookmark**. Edit the title, URL, collection, passage or notes before saving. Each invocation opens a separate draft.
 
-On macOS with Obsidian 1.15.1, targeting a registered vault by ID reached that vault while another vault was active. OpenMarks checks the destination against the local registry. An unidentified vault or a mismatched destination stops capture. Set up a new bookmarklet if the vault registration changes. Browser capture currently requires a desktop filesystem vault. Mobile capture is untested.
+On macOS with Obsidian 1.15.1, targeting a registered vault by ID reached that vault while another vault was active. OpenMarks checks the destination against the ID of the active Obsidian vault window. An unidentified vault or a mismatched destination stops capture. Set up a new bookmarklet if the vault registration changes. Browser capture currently requires a desktop filesystem vault. Mobile capture is untested.
 
 URL and selection limits are 4,096 UTF-16 code units each. The bookmarklet collapses title line breaks and limits the editable title to 240 UTF-16 code units. Form feeds and vertical tabs in selections become line breaks. The encoded handoff allows 32,768 characters. Oversized URLs, selections and handoffs are rejected. Select less text if the passage is too long. Captured passages go in an unlabelled code fence under **Captured excerpt**. Remove the passage to omit the section. Your notes go outside the fence. A duplicate offers to open the existing local note and keeps your draft available.
 
