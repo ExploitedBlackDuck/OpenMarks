@@ -1,14 +1,14 @@
-# OpenMarks 0.3.0 installation
+# OpenMarks 0.3.1 installation
 
 By LanternSquid.
 
-Requires Obsidian 1.7.2 or newer.
+Requires Obsidian 1.7.2 or newer. Saved searches require 1.8.7 or newer.
 
 ## Choose a download
 
-[Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-0.3.0.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-demo-vault-0.3.0.zip) · [macOS installer](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-macos-installer-0.3.0.zip)
+[Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-0.3.1.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-demo-vault-0.3.1.zip) · [macOS installer](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-macos-installer-0.3.1.zip)
 
-**Optional browser extension previews** · [Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-safari-0.3.0.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-chromium-0.3.0.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-firefox-0.3.0.zip)
+**Optional browser extension previews** · [Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
 
 [Install and pair a browser](docs/Browser-Extensions.md) after enabling the desktop plugin.
 
@@ -16,7 +16,7 @@ Start in a separate vault. This build is distributed as a ZIP. Keep a backup bef
 
 ## Try the isolated demo vault
 
-1. Unzip `openmarks-demo-vault-0.3.0.zip`.
+1. Unzip `openmarks-demo-vault-0.3.1.zip`.
 2. In Obsidian, choose **Open another vault** and then **Open folder as vault**.
 3. Select the `OpenMarks Demo Vault` folder.
 4. Trust and enable the included OpenMarks community plugin when Obsidian asks.
@@ -28,7 +28,7 @@ The demo vault contains 100 sample records across eight top-level collections. I
 
 ### macOS installer
 
-1. Unzip `openmarks-macos-installer-0.3.0.zip`.
+1. Unzip `openmarks-macos-installer-0.3.1.zip`.
 2. Run `install-openmarks.command` and select the target vault.
 3. In Obsidian, open **Settings → Community plugins** and enable OpenMarks.
 
@@ -36,7 +36,7 @@ The installer copies `main.js`, `manifest.json`, and `styles.css`. Compressed sa
 
 ### Manual install
 
-1. Unzip `openmarks-0.3.0.zip`.
+1. Unzip `openmarks-0.3.1.zip`.
 2. Copy the `openmarks` folder into `<vault>/.obsidian/plugins/`.
 3. Enable OpenMarks under **Settings → Community plugins**.
 
