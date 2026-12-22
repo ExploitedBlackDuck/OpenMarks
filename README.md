@@ -2,9 +2,11 @@
 
 Save a web page as a Markdown note. Find it later by title, collection, tag or a passage you remember. Each bookmark lives in your vault and stays readable without the plugin.
 
-**0.3.0 public beta** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-0.3.0.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-demo-vault-0.3.0.zip) · [Installation and rollback](INSTALLATION.md)
+**0.3.0** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-0.3.0.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-demo-vault-0.3.0.zip) · [Installation and rollback](INSTALLATION.md)
 
-Prefer the stable version? [Get the latest stable release](https://github.com/ExploitedBlackDuck/OpenMarks/releases/latest). For the beta, use a separate vault with sample data. Obsidian 1.7.2 or newer is required.
+Requires Obsidian 1.7.2 or newer. Back up your vault before upgrading. The demo vault lets you try OpenMarks with 100 sample bookmarks.
+
+Found a bug? [Open a GitHub issue](https://github.com/ExploitedBlackDuck/OpenMarks/issues/new) or reply to an OpenMarks post on Reddit. Include the steps, expected result, actual result, operating system and Obsidian version. For browser issues, include the browser and version. Leave out private URLs, notes and pairing codes.
 
 ![OpenMarks gallery with collections and 100 sample bookmarks](docs/screenshots/gallery.png)
 
@@ -20,9 +22,9 @@ In **Settings → OpenMarks → Browser Extensions**, choose your browser and **
 | --- | --- |
 | ![Search for Python in the demo vault](docs/screenshots/search.png) | ![Review the title, address and collection before saving](docs/screenshots/save.png) |
 
-The popup screenshots use sample data. We tested Chrome and Firefox on macOS. Safari is an unsigned temporary preview. We’re still checking custom collections and opening the exact saved result in Safari. We welcome [beta test results](docs/Beta-Testing.md) from Windows, Linux and mobile users. Mobile testing covers the plugin only.
+The popup screenshots use sample data. We tested Chrome and Firefox on macOS. Safari is an unsigned temporary preview. We’re still checking custom collections and opening the exact saved result in Safari. We welcome [test results](docs/Beta-Testing.md) from Windows, Linux and mobile users. Mobile testing covers the plugin only.
 
-## What’s new in the public beta
+## What’s new in 0.3.0
 
 **Copy a reading list.** Choose Select, check the bookmarks you want, then choose Copy reading list. Paste into a note to get Markdown links in the current sort order. Your descriptions and annotations stay out of the list. If a filter hides a selected bookmark, clear the filter before copying. Show more loads the next 100 results. Selecting an item keeps your current page open.
 

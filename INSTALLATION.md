@@ -1,4 +1,4 @@
-# OpenMarks 0.3.0 public beta installation
+# OpenMarks 0.3.0 installation
 
 By LanternSquid.
 

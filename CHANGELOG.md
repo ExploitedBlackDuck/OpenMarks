@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 public beta · December 22, 2026
+## 0.3.0 · December 22, 2026
 
 - Search vault bookmarks and save pages with optional [Safari, Chromium and Firefox previews](docs/Browser-Extensions.md).
 - Copy reading lists, append passages and save searches.
