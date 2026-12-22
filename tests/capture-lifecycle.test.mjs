@@ -1,9 +1,10 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {Plugin,DashboardView,CaptureModal,registeredVaultId,BookmarkDetailsModal,BookmarkHelpModal} from '../.test-build/application.mjs';
 import {fakeApp} from './vault-fixture.mjs';
-import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler} from './obsidian-mock.mjs';
+import {Modal,Setting,TFile,Platform,FileSystemAdapter,setRequestUrlHandler,setApiVersion} from './obsidian-mock.mjs';
 
 const {document,HTMLElement,HTMLSelectElement}=parseHTML('<html><body></body></html>');
 globalThis.window=globalThis;
@@ -247,7 +248,8 @@ test('quick start and version notes render offline from bundled content', () => 
     const modal = new BookmarkHelpModal({},quick);
     modal.titleEl = document.createElement('h2'); modal.contentEl = document.createElement('div');
     modal.onOpen();
-    assert.match(modal.titleEl.textContent, quick ? /quick start/ : /0\.3\.0/);
+    if (quick) assert.match(modal.titleEl.textContent, /quick start/);
+    else assert.equal(modal.titleEl.textContent, 'What’s new in OpenMarks '+JSON.parse(readFileSync('manifest.json','utf8')).version);
     assert.match(modal.contentEl.textContent, /Bookmark details|bookmark’s actions menu/);
     assert.equal(modal.contentEl.querySelectorAll('li').length, quick ? 5 : 0);
   }
@@ -305,6 +307,22 @@ test('XBEL preview displays differences and commits only new bookmarks after con
  assert.equal(saved.notes,'private annotation');
  assert.equal(locked,false);
 });
+test('Dashboard avoids vault storage before Obsidian 1.8.7',async t=>{
+ t.after(()=>setApiVersion('1.8.7'));
+ for(const version of ['1.7.2','1.8.6','1.8.7','1.15.1']){
+  setApiVersion(version);
+  let reads=0;
+  const view=new DashboardView({}, {store:{all:()=>[],issues:[]},displayMode:'list',faviconProgressText:''});
+  view.app={loadLocalStorage:()=>{reads++;return []},saveLocalStorage(){}};
+  view.contentEl=document.createElement('div');
+  await view.render();
+  const supported=['1.8.7','1.15.1'].includes(version);
+  assert.equal(Boolean(view.contentEl.querySelector('.openmarks-saved')),supported,version);
+  assert.equal(reads>0,supported,version);
+  assert.ok(view.contentEl.querySelector('.openmarks-grid'));
+ }
+});
+
 test('Saved searches restore filters across dashboard sessions and handle missing tags',async()=>{
  const {makeBookmark}=await import('../.test-build/model.mjs');
  const items=[makeBookmark({url:'https://example.org/a',tags:['Guide']}),makeBookmark({url:'https://example.org/b'})];

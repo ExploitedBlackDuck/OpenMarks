@@ -72,7 +72,7 @@ export class CaptureModal extends Modal {
         review.createEl('p',{text:'Append to '+mark.title+' ('+url+'). Existing passages and personal notes stay in place. Title and collection won’t change.'});
         review.createEl('pre',{text:excerpt});
         const apply=review.createEl('button',{text:'Append passage'});
-        apply.addEventListener('click',async()=>{
+        const appendPassage = async () => {
           if(saving)return;
           if(this.host.store.findAllByUrl(draft.url).length!==1 || notes.trim() || passage.value!==excerpt || this.host.store.findByUrl(draft.url)?.id!==mark.id){
             review.empty();feedback.setText('The capture changed. Review it again.');return;
@@ -83,7 +83,8 @@ export class CaptureModal extends Modal {
             this.close();new Notice('Passage appended.');
           }catch(error){saving=false;duplicate();feedback.setText(String(error));return;}
           void this.host.refresh().catch(()=>new Notice('Passage saved. Reopen the manager to refresh.'));
-        });
+        };
+        apply.addEventListener('click', () => { void appendPassage(); });
       }catch(error){feedback.setText(String(error));}
     });
     const openExisting = async () => {

@@ -1,6 +1,6 @@
 # Building OpenMarks from source
 
-Requires Node.js 20 or newer and npm.
+Requires Node.js 20.19.0 or newer and npm.
 
 The plugin requires Obsidian 1.7.2 or newer for its workspace and bookmark file APIs.
 

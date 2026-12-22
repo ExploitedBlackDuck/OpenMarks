@@ -83,7 +83,7 @@ function asBookmark(meta: Record<string, unknown>, path: string, body = ''): Boo
   if (meta.favorite != null && typeof meta.favorite !== 'boolean') throw new BookmarkNoteError('The “favorite” property must be true or false.');
   if (meta.tags != null && typeof meta.tags !== 'string' && !Array.isArray(meta.tags)) throw new BookmarkNoteError('The “tags” property must be a list of text values.');
   if (Array.isArray(meta.tags) && meta.tags.some((tag) => typeof tag !== 'string')) throw new BookmarkNoteError('Every tag must be text.');
-  if (meta.status != null && !['unread', 'read', 'archived'].includes(String(meta.status))) throw new BookmarkNoteError('The “status” property must be unread, read, or archived.');
+  if (meta.status != null && meta.status !== 'unread' && meta.status !== 'read' && meta.status !== 'archived') throw new BookmarkNoteError('The “status” property must be unread, read, or archived.');
   try {
     const mark = makeBookmark({
       id, url: meta.url, title, description, collection: collection ?? DEFAULT_COLLECTION,
@@ -176,7 +176,7 @@ export class BookmarkStore {
         const file = this.app.vault.getAbstractFileByPath(path);
         if (!(file instanceof TFile)) continue;
         try {
-          await this.app.fileManager.processFrontMatter(file, (fm) => {
+          await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
             if (fm.type !== 'bookmark') return;
             for (const field of OPERATIONAL_FAVICON_FIELDS) delete fm[field];
           });

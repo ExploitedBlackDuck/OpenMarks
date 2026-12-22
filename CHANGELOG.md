@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 · December 22, 2026
+
+- Show saved searches only when Obsidian supports vault-specific local storage. The dashboard still supports 1.7.2.
+- Update parse5 to 8.1.1 and validate saved search and imported field types.
+- Keep the three optional browser extensions labeled as previews.
+
 ## 0.3.0 · December 22, 2026
 
 - Search vault bookmarks and save pages with optional [Safari, Chromium and Firefox previews](docs/Browser-Extensions.md).

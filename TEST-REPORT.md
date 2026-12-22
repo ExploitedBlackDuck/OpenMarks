@@ -1,3 +1,7 @@
+# OpenMarks 0.3.1 compatibility patch
+
+All 148 tests passed on Node 25.9.0. The dashboard test simulated Obsidian 1.7.2, 1.8.6, 1.8.7 and 1.15.1. Saved searches use vault storage starting at 1.8.7. TypeScript, DOM, package, macOS installer and disk-backed lifecycle checks passed. Native app results below cover the previous release.
+
 # OpenMarks 0.3.0 Mac stability checks
 
 December 21, 2026 · Obsidian 1.15.1 · Public beta qualification

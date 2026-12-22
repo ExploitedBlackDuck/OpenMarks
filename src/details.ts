@@ -43,7 +43,7 @@ export class BookmarkDetailsModal extends Modal {
     for (const [label, value] of [['Captured excerpt', passage], ['Personal notes', notes]]) {
       if (!value.trim()) continue;
       this.contentEl.createEl('h3', { text: label });
-      this.contentEl.createEl('div', { text: value, cls: 'openmarks-detail-text' });
+      this.contentEl.createDiv({ text: value, cls: 'openmarks-detail-text' });
     }
     const actions = this.contentEl.createDiv({ cls: 'openmarks-detail-actions' });
     if (this.showSite && item.domain) {
@@ -69,10 +69,11 @@ export class BookmarkDetailsModal extends Modal {
       preview.createEl('p', { text: clean, cls: 'openmarks-detail-url' });
       preview.createEl('p', { text: 'Check the link before sharing. Your saved URL stays unchanged.' });
       const button = preview.createEl('button', { text: 'Copy cleaned URL' });
-      button.addEventListener('click', async () => {
+      const copyClean = async () => {
         try { await navigator.clipboard.writeText(clean); new Notice('Cleaned URL copied.'); }
         catch { new Notice('Couldn’t copy the link.'); }
-      });
+      };
+      button.addEventListener('click', () => { void copyClean(); });
     }
     copy('Copy as Markdown link', () => markdownSource(item));
     if (passage) copy('Copy passage with source', () => [fence, passage, fence, '', markdownSource(item)].join('\n'));
@@ -108,14 +109,15 @@ export class BookmarkDetailsModal extends Modal {
       for (const path of paths.slice(shown, shown + 25)) {
         const link = section.createEl('button', { text: path, cls: 'openmarks-reference' });
         section.insertBefore(link, more);
-        link.addEventListener('click', async () => {
+        const openReference = async () => {
           const file = this.app.vault.getAbstractFileByPath(path);
           if (!(file instanceof TFile)) return void new Notice('This note moved or was removed. Reopen Bookmark details.');
           try {
             await this.app.workspace.getLeaf('tab').openFile(file);
             this.close();
           } catch { new Notice('Could not open the referring note.'); }
-        });
+        };
+        link.addEventListener('click', () => { void openReference(); });
         shown++;
       }
       if (shown >= paths.length) more.remove();

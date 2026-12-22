@@ -1,8 +1,8 @@
 {
-  "version": "0.3.0",
-  "stage": "public beta",
-  "baseCommit": "03bbfc8",
-  "nativeFeatureChecks": "Mac Obsidian 1.15.1 partial qualification. See NATIVE-VALIDATION.md",
+  "version": "0.3.1",
+  "stage": "release candidate",
+  "baseCommit": "cfe31a5",
+  "nativeFeatureChecks": "0.3.1 tested with simulated API versions. Native Mac results are for 0.3.0.",
   "result": [
     [
       "TypeScript and production bundle",
@@ -41,8 +41,8 @@
       "PASS"
     ],
     [
-      "Native Obsidian 1.15.1 on Mac, browser connection, upgrade, reopen, 3240 timed actions",
-      "PASS"
+      "Native Obsidian application",
+      "NOT TESTED"
     ]
   ]
 }

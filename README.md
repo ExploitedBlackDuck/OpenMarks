@@ -2,7 +2,7 @@
 
 Save a web page as a Markdown note. Find it later by title, collection, tag or a passage you remember. Each bookmark lives in your vault and stays readable without the plugin.
 
-**0.3.0** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-0.3.0.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-demo-vault-0.3.0.zip) · [Installation and rollback](INSTALLATION.md)
+**0.3.1** · [Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-0.3.1.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-demo-vault-0.3.1.zip) · [Installation and rollback](INSTALLATION.md)
 
 Requires Obsidian 1.7.2 or newer. Back up your vault before upgrading. The demo vault lets you try OpenMarks with 100 sample bookmarks.
 
@@ -14,7 +14,7 @@ Found a bug? [Open a GitHub issue](https://github.com/ExploitedBlackDuck/OpenMar
 
 Search your vault from the browser and open a result in a new tab. Choose **Save tab** to send the current page to desktop Obsidian. These optional previews run on the same computer as your open vault.
 
-[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-safari-0.3.0.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-chromium-0.3.0.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-firefox-0.3.0.zip)
+[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
 
 In **Settings → OpenMarks → Browser Extensions**, choose your browser and **Prepare extension**. You can skip the ZIP download if you use this option. Finish installation in the browser, then choose **Pair browser** in Obsidian. [Follow the illustrated setup guide](docs/Browser-Extensions.md).
 
@@ -24,7 +24,11 @@ In **Settings → OpenMarks → Browser Extensions**, choose your browser and **
 
 The popup screenshots use sample data. We tested Chrome and Firefox on macOS. Safari is an unsigned temporary preview. We’re still checking custom collections and opening the exact saved result in Safari. We welcome [test results](docs/Beta-Testing.md) from Windows, Linux and mobile users. Mobile testing covers the plugin only.
 
-## What’s new in 0.3.0
+## What’s new in 0.3.1
+
+This patch keeps the dashboard available on Obsidian 1.7.2 and later. Saved searches require 1.8.7 or later. The patch also updates the HTML parser used for page metadata.
+
+## Bookmark workflows
 
 **Copy a reading list.** Choose Select, check the bookmarks you want, then choose Copy reading list. Paste into a note to get Markdown links in the current sort order. Your descriptions and annotations stay out of the list. If a filter hides a selected bookmark, clear the filter before copying. Show more loads the next 100 results. Selecting an item keeps your current page open.
 
@@ -119,7 +123,7 @@ If the bookmark is missing, check whether its Markdown file reached the second d
 
 ## Advanced installation
 
-The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.3.0.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.3.0.zip` into `<vault>/.obsidian/plugins/openmarks/`.
+The easiest way to evaluate OpenMarks is to open `openmarks-demo-vault-0.3.1.zip` as a separate Obsidian vault. To install the plugin into another vault, use the macOS installer or copy `main.js`, `manifest.json`, and `styles.css` from `openmarks-0.3.1.zip` into `<vault>/.obsidian/plugins/openmarks/`.
 
 The installer and Community plugin package contain only `main.js`, `manifest.json`, and `styles.css`. Compressed sample data is bundled inside `main.js` and decoded only when you choose the sample library. It does not add sample notes at startup.
 

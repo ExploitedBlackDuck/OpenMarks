@@ -1,3 +1,8 @@
+let apiVersion = '1.8.7';
+export function setApiVersion(version) { apiVersion = version; }
+export function requireApiVersion(minimum) {
+  return apiVersion.localeCompare(minimum, 'en', {numeric:true}) >= 0;
+}
 export class TFolder { constructor(path, children = []) { this.path = path; this.children = children; } }
 export class TFile { constructor(path, content = '') { this.path = path; this.content = content; } }
 export class ItemView { constructor(leaf) { this.leaf = leaf; this.contentEl = {}; } }

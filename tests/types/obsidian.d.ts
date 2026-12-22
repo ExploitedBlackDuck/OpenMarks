@@ -35,7 +35,8 @@ declare module 'obsidian' {
     revealLeaf(leaf: WorkspaceLeaf): Promise<void>;
     onLayoutReady(callback: () => void): void;
   }
-  export interface App { vault: Vault; fileManager: FileManager; metadataCache: MetadataCache; workspace: Workspace; }
+  export function requireApiVersion(version: string): boolean;
+  export interface App { loadLocalStorage(key: string): unknown; saveLocalStorage(key: string, data: unknown): void; vault: Vault; fileManager: FileManager; metadataCache: MetadataCache; workspace: Workspace; }
   export class Plugin {
     app: App;
     manifest: { id: string; dir?: string };
@@ -87,7 +88,7 @@ declare module 'obsidian' {
   export function normalizePath(path: string): string;
   export function parseYaml(text: string): unknown;
   export function stringifyYaml(value: unknown): string;
-  export function requestUrl(params: { url: string; method?: string; headers?: Record<string, string>; throw?: boolean; contentType?: string }): Promise<{ status: number; text: Promise<string>; arrayBuffer: Promise<ArrayBuffer>; headers: Record<string, string> }>;
+  export function requestUrl(params: { url: string; method?: string; headers?: Record<string, string>; throw?: boolean; contentType?: string }): Promise<{ status: number; text: string; arrayBuffer: ArrayBuffer; headers: Record<string, string> }>;
 }
 interface HTMLElement {
     empty(): void; addClass(...classes: string[]): void; setText(text: string): void; appendText(text: string): void;
