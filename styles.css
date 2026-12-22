@@ -187,3 +187,43 @@
 .openmarks-picker-domain, .openmarks-picker-context { color: var(--text-muted); font-size: var(--font-ui-small); }
 
 .openmarks-modal button[hidden] { display: none; }
+
+.openmarks-detail-url, .openmarks-detail-text { overflow-wrap: anywhere; }
+.openmarks-detail-text { white-space: pre-wrap; }
+.openmarks-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1em; }
+.openmarks .openmarks-saved { margin-block: 6px; }
+.openmarks .openmarks-saved summary { cursor: pointer; color: var(--text-muted); }
+.openmarks .openmarks-saved button, .openmarks .openmarks-saved input { max-width: 100%; margin: 4px 6px 0 0; }
+.openmarks .openmarks-saved button { overflow: hidden; text-overflow: ellipsis; }
+
+.openmarks-references { margin-top: 1em; }
+.openmarks-references summary { cursor: pointer; font-weight: var(--font-semibold); }
+.openmarks-references button.openmarks-reference {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0.5em;
+  margin-block: 0.35em;
+}
+
+.openmarks-comparison table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.openmarks-comparison :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: 0.45em;
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.openmarks-comparison th:first-child { width: 23%; }
+.openmarks-comparison thead { background: var(--background-secondary); }
+.openmarks-comparison button { margin-block: 0.6em; }
+
+.openmarks-review-date { font-size: var(--font-ui-small); color: var(--text-accent); }
+.openmarks-clipping-list .setting-item-info { overflow-wrap: anywhere; min-width: 0; }
+.openmarks-clip-search[type="search"] { width: 100%; }
+.openmarks-install-path { display:block; overflow-wrap:anywhere; user-select:text; margin:12px 0; }

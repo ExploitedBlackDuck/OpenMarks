@@ -1,12 +1,22 @@
-# OpenMarks 0.2.14 installation
+# OpenMarks 0.3.0 public beta installation
 
 By LanternSquid.
 
 Requires Obsidian 1.7.2 or newer.
 
+## Choose a download
+
+[Download the plugin](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-0.3.0.zip) · [Try the demo vault](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-demo-vault-0.3.0.zip) · [macOS installer](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-macos-installer-0.3.0.zip)
+
+**Optional browser extension previews** · [Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-safari-0.3.0.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-chromium-0.3.0.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-firefox-0.3.0.zip)
+
+[Install and pair a browser](docs/Browser-Extensions.md) after enabling the desktop plugin.
+
+Start in a separate vault. This build is distributed as a ZIP. Keep a backup before upgrading. Browser previews are optional and require desktop Obsidian.
+
 ## Try the isolated demo vault
 
-1. Unzip `openmarks-demo-vault-0.2.14.zip`.
+1. Unzip `openmarks-demo-vault-0.3.0.zip`.
 2. In Obsidian, choose **Open another vault** and then **Open folder as vault**.
 3. Select the `OpenMarks Demo Vault` folder.
 4. Trust and enable the included OpenMarks community plugin when Obsidian asks.
@@ -14,11 +24,11 @@ Requires Obsidian 1.7.2 or newer.
 
 The demo vault contains 100 sample records across eight top-level collections. It is a separate vault and does not alter another vault's bookmarks.
 
-## Install into an existing vault
+## Advanced installation into an existing vault
 
 ### macOS installer
 
-1. Unzip `openmarks-macos-installer-0.2.14.zip`.
+1. Unzip `openmarks-macos-installer-0.3.0.zip`.
 2. Run `install-openmarks.command` and select the target vault.
 3. In Obsidian, open **Settings → Community plugins** and enable OpenMarks.
 
@@ -26,7 +36,7 @@ The installer copies `main.js`, `manifest.json`, and `styles.css`. Compressed sa
 
 ### Manual install
 
-1. Unzip `openmarks-0.2.14.zip`.
+1. Unzip `openmarks-0.3.0.zip`.
 2. Copy the `openmarks` folder into `<vault>/.obsidian/plugins/`.
 3. Enable OpenMarks under **Settings → Community plugins**.
 
@@ -56,7 +66,16 @@ Bookmark notes are stored in `_openmarks/bookmarks/`. Cached favicons, optional 
 - Manage generated exports under **Settings → OpenMarks → Exports**. Cleanup requires confirmation and moves the export files to the vault trash.
 - HTTP and HTTPS are the only accepted bookmark schemes.
 
-To upgrade 0.2.13, replace only main.js, manifest.json and styles.css, then reload OpenMarks. Keep data.json and your bookmark folder. Copy the vault-specific bookmarklet from Browser capture in settings. Assign the optional Open bookmark shortcut in Hotkeys.
+## Upgrade and rollback
+
+1. Stop browser access. Close this vault and back up the entire vault including hidden settings, custom bookmark folders and the old plugin. Test the backup on a copy.
+2. Replace only `main.js`, `manifest.json` and `styles.css` in the existing plugin directory. Keep `data.json` and your Markdown files. Reopen the vault and compare counts, collections and several notes.
+3. To roll back, close the vault and restore the three original plugin files together. Preserve new notes. If settings or content need recovery, restore the full backup into a separate folder and compare changes before merging. Never overwrite the only copy.
+4. Remove old browser previews, prepare the matching version and pair again.
+
+## Bookmarklet
+
+ Copy the vault-specific bookmarklet from Browser capture in settings. Assign the optional Open bookmark shortcut in Hotkeys.
 
 Copy the bookmarklet again after installing this release to pick up browser-side title and passage handling. The destination check reads Obsidian’s desktop vault registry asynchronously. If that registry changes format or identifies multiple matching vaults, capture stops. Mobile capture and Windows and Linux handoff remain unverified.
 

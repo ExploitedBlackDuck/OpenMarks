@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.3.0 public beta · December 22, 2026
+
+- Search vault bookmarks and save pages with optional [Safari, Chromium and Firefox previews](docs/Browser-Extensions.md).
+- Copy reading lists, append passages and save searches.
+- Review duplicate imports and turn Web Clipper notes into bookmarks.
+- Try the [demo vault and rollback instructions](INSTALLATION.md).
+
+Pairing codes now expire from browser storage when the browser session ends. The popup removes legacy saved codes and guards against late tab responses. Installation instructions cover rollback.
+
+## 0.2.28 (development only)
+
+Show more moves keyboard focus to the first new bookmark. Dashboard cards share button templates while keeping individual actions and favorite state.
+
+## 0.2.27 (development only)
+
+Reuse up to 200 unchanged bookmark cards while filtering. Insert each page in one batch and split search terms once per query.
+
+## 0.2.26 (development only)
+
+Prepare Safari, Firefox and Chromium previews from desktop settings. Guided pairing confirms the first successful browser search and lets you stop access.
+
+## 0.2.25 (development only)
+
+Pair a browser with an open desktop vault to search, open and add bookmarks. Local access is off by default.
+
+## 0.2.24 (development only)
+
+Import previews put ambiguous URLs and changed metadata first. When several saved bookmarks share a URL, OpenMarks shows the match count and skips that URL. Only new URLs are added.
+
+## 0.2.23 (development only)
+
+Search pending clippings by title, path or URL across all pages. Includes an optional Web Clipper template prototype.
+
+## 0.2.22 (development only)
+
+Review Clippings by note path and URL. OpenMarks checks the source again before opening the bookmark editor. Saved URLs are skipped.
+
+## 0.2.21 (development only)
+
+Set or clear a review date when adding or editing a bookmark. Due for review includes today and overdue dates. Saved searches calculate the current local date when they run. CSV and JSON retain the date.
+
+## 0.2.20 (development only)
+
+Compare saved and incoming bookmarks during capture and import. Excerpts and notes stay hidden until requested. Closing the comparison discards its displayed text. Append requires an unambiguous match.
+
+## 0.2.19 (development only)
+
+Bookmark details now lists distinct Markdown notes that link to the bookmark note. More from this site replaces the current filters with the exact hostname.
+
+## 0.2.18 (development only)
+
+Copy selected links as a Markdown reading list. Preview a new excerpt before appending it to an existing bookmark. Keep loaded pages when selecting or refreshing. Calculate nested collection counts in one pass. The sidebar shows up to 64 levels. Deeper paths remain in the notes.
+
+## 0.2.17 (development only)
+
+Save named searches locally, preview a bookmark from the active clipping and copy a link without common tracking parameters. Existing URLs remain untouched.
+
+## 0.2.16 (development only)
+
+Preview changes on repeat imports, read plain XBEL exports, filter by tag and exact hostname, and load large result sets in groups of 100. Existing bookmarks are never merged automatically.
+
+## 0.2.15 (unreleased)
+
+Open Bookmark details from a card’s actions menu to read its captured passage and notes. Copy a Markdown source link, a literal passage with its source, or an Obsidian link to the bookmark note. Settings include a five-minute quick start, offline version notes, and a link to public feedback.
+
 ## 0.2.14
 
 Browser capture opens an editable, vault-checked draft with an optional literal passage. The Open bookmark command searches bookmark properties and note bodies locally.

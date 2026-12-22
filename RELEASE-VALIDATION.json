@@ -1,11 +1,15 @@
 {
+  "version": "0.3.0",
+  "stage": "public beta",
+  "baseCommit": "03bbfc8",
+  "nativeFeatureChecks": "Mac Obsidian 1.15.1 partial qualification. See NATIVE-VALIDATION.md",
   "result": [
     [
       "TypeScript and production bundle",
       "PASS"
     ],
     [
-      "Suite on v22.20.0",
+      "Suite on v25.9.0",
       "PASS"
     ],
     [
@@ -14,11 +18,15 @@
     ],
     [
       "Node 20 suite",
-      "PASS"
+      "NOT TESTED"
+    ],
+    [
+      "Node 22 suite",
+      "NOT TESTED"
     ],
     [
       "Node 24 suite",
-      "PASS"
+      "NOT TESTED"
     ],
     [
       "Package, version and archive checks",
@@ -33,79 +41,8 @@
       "PASS"
     ],
     [
-      "Native Obsidian application",
-      "NOT TESTED"
+      "Native Obsidian 1.15.1 on Mac, browser connection, upgrade, reopen, 3240 timed actions",
+      "PASS"
     ]
-  ],
-  "version": "0.2.14",
-  "startingCommit": "f3b984762e7110d2dc98c1ec64638501384ad989",
-  "mainJsSha256": "947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d",
-  "nativeEvidence": "NATIVE-VALIDATION.md",
-  "testMatrix": [
-    {
-      "node": "20.19.5",
-      "passed": 109,
-      "failed": 0
-    },
-    {
-      "node": "22.20.0",
-      "passed": 109,
-      "failed": 0
-    },
-    {
-      "node": "24.22.1",
-      "passed": 109,
-      "failed": 0
-    }
-  ],
-  "pickerBenchmark": [
-    {
-      "runtime": "v22.20.0",
-      "count": 1000,
-      "pickerMedianMs": 0.4760419999999783,
-      "pickerP95Ms": 0.7407080000000121
-    },
-    {
-      "runtime": "v22.20.0",
-      "count": 5000,
-      "pickerMedianMs": 1.2979159999999865,
-      "pickerP95Ms": 2.320582999999715
-    },
-    {
-      "runtime": "v22.20.0",
-      "count": 10000,
-      "pickerMedianMs": 2.7819589999999152,
-      "pickerP95Ms": 3.375625000000582
-    }
-  ],
-  "nativeFileChecks": {
-    "installedRuntimeMatchesInBothVaults": true,
-    "wrongVaultAndCancellationSnapshotsIdentical": true,
-    "upgradedBookmarkAndPreferencesMatch": true
-  },
-  "reviewBaseCommit": "a5ca2ecbe1c54fc753c7a5d8995019459547187b",
-  "communityScanner": "NOT TESTED",
-  "minimumAppVersion": "1.7.2",
-  "historicalMinimumRuntime": "NOT TESTED",
-  "fullProcessRestart": "PASS",
-  "braveOfflineCapture": "PASS",
-  "runtimeCommit": "4244ec5059055a1ceb23b32660c57d8f607e13ba",
-  "communityScannerBlocker": "npm registry lookup returned ENOTFOUND for eslint-plugin-obsidianmd@0.6.0. No local cached package was found.",
-  "nativePrivacyCheck": {
-    "date": "2026-12-03",
-    "status": "PASS",
-    "runtimeSha256": "947d7a4a9d073ae765ebc4c8a031bef11706abcba1fbda910f9632d14c55529d",
-    "obsidian": "1.15.1",
-    "automaticFavicons": false,
-    "cancel": {
-      "controlRequests": 1,
-      "captureRequests": 0,
-      "newBookmarks": 0
-    },
-    "save": {
-      "controlRequests": 1,
-      "captureRequests": 0,
-      "newBookmarks": 1
-    }
-  }
+  ]
 }

@@ -1,3 +1,4 @@
+import "./scripts/embed-browser.mjs";
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 
