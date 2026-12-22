@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.1.0",
+  "name": "OpenMarks inbox",
+  "behavior": "create",
+  "noteNameFormat": "{{time|date:\"YYYYMMDD-HHmmss\"}} - {{domain}}",
+  "path": "Clippings",
+  "noteContentFormat": "{{selection}}",
+  "properties": [
+    { "name": "title", "value": "{{title}}", "type": "text" },
+    { "name": "source", "value": "{{url}}", "type": "text" }
+  ],
+  "triggers": []
+}
