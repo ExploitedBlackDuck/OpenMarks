@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 · December 22, 2026
+
+- Prepare browser previews through the vault API. Move the export outside the vault before loading it.
+- Verify bookmarklet destinations with the desktop window’s vault ID without reading the registry.
+- Batch dashboard cards using Obsidian’s element helper.
+
 ## 0.3.1 · December 22, 2026
 
 - Show saved searches only when Obsidian supports vault-specific local storage. The dashboard still supports 1.7.2.

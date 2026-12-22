@@ -1,3 +1,24 @@
+# OpenMarks 0.3.2 on macOS
+
+All 150 tests passed on Node 25.9.0. Two runs in Obsidian 1.15.1 passed 2,160 and 1,080 dashboard actions. The checks covered vault identity, Firefox preview preparation, pairing, search and persistence after reopening. The crash monitor recorded no new reports during the runs.
+
+# OpenMarks 0.3.2 development build
+
+December 22, 2026 · macOS · Obsidian 1.15.1
+
+The isolated OpenMarks Stability vault started with 1,002 bookmarks and version 0.3.0. The first driver stopped after a successful Firefox export because its modal close selector failed. The corrected driver clicked Pair browser. Both exports matched all ten expected files, including the Firefox manifest adjustments.
+
+| Run | Actions | 95th percentile | Maximum |
+| --- | ---: | ---: | ---: |
+| Upgrade | 2,160 | 4.8 ms | 32.7 ms |
+| Vault reopen | 1,080 | 4.6 ms | 51.6 ms |
+
+Timings cover synchronous dashboard actions. The driver exercised pagination, focus, search, filters, card reuse and four layouts. Both runs passed with no uncaught errors or unhandled promise rejections recorded during the exercise. No new crash reports appeared. The native vault ID matched the expected target on both runs. The driver used simulated extension requests over loopback. It verified pairing, save, search, duplicate handling, unsafe URL rejection, revocation and persistence after reopening. No live browser or bookmarklet handoff was repeated.
+
+All original bookmark hashes and settings matched after testing. The test driver, exports and synthetic bookmark were removed from the vault. The original plugin was restored. The window ID uses a runtime appId property outside the public TypeScript declarations. Missing or invalid IDs disable bookmarklet capture.
+
+All 150 tests, DOM checks, local Obsidian lint, installer and package checks passed on Node 25.9.0. Node 20, 22 and 24 and the hosted Community scan remain untested for this build.
+
 # OpenMarks 0.3.1 compatibility patch
 
 All 148 tests passed on Node 25.9.0. The dashboard test simulated Obsidian 1.7.2, 1.8.6, 1.8.7 and 1.15.1. Saved searches use vault storage starting at 1.8.7. TypeScript, DOM, package, macOS installer and disk-backed lifecycle checks passed. Native app results below cover the previous release.

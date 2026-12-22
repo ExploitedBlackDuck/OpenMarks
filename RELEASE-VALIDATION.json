@@ -1,8 +1,8 @@
 {
-  "version": "0.3.1",
+  "version": "0.3.2",
   "stage": "release candidate",
-  "baseCommit": "cfe31a5",
-  "nativeFeatureChecks": "0.3.1 tested with simulated API versions. Native Mac results are for 0.3.0.",
+  "baseCommit": "f66d878",
+  "nativeFeatureChecks": "Separate macOS runs passed 3,240 actions in Obsidian 1.15.1. See NATIVE-VALIDATION.md.",
   "result": [
     [
       "TypeScript and production bundle",
