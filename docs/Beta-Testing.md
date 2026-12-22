@@ -1,4 +1,4 @@
-# OpenMarks 0.3.0 public beta
+# OpenMarks 0.3.1 testing checklist
 
 Use a disposable vault without personal data or sync. Leave automatic favicon retrieval off. Record your OS, Obsidian version, browser version, device and plugin version. Mark each check Pass, Fail or Not run. Stop if the app crashes, data disappears or a different vault receives a bookmark.
 

@@ -1,8 +1,8 @@
-# Browser extension previews for OpenMarks 0.3.0
+# Browser extension previews for OpenMarks 0.3.1
 
 Keep the destination vault open in desktop Obsidian on the same computer. You can use the plugin without installing an extension. These are local previews distributed through GitHub.
 
-[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-safari-0.3.0.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-chromium-0.3.0.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.0/openmarks-firefox-0.3.0.zip)
+[Safari preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-safari-0.3.1.zip) · [Chromium preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-chromium-0.3.1.zip) · [Firefox preview](https://github.com/ExploitedBlackDuck/OpenMarks/releases/download/0.3.1/openmarks-firefox-0.3.1.zip)
 
 ## Install from OpenMarks
 
