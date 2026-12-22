@@ -1,12 +1,13 @@
+import { BrowserSession } from './pairing.ts';
 import { registeredVaultId } from './vault-id.ts';
 import { isPublicWebUrl } from './security.ts';
 import { readCapture } from './capture.ts';
 import { CaptureModal, BookmarkPicker } from './capture-ui.ts';
 import { Notice, Platform, Plugin, TFile, normalizePath } from 'obsidian';
-import { FAVICON_ROOT, normalizeUrl } from './model.ts';
+import { clippingDraft, FAVICON_ROOT, normalizeUrl } from './model.ts';
 import type { Bookmark, BookmarkDraft } from './model.ts';
 import { BookmarkStore } from './storage.ts';
-import { DashboardView, OpenMarksHost, SIDEBAR_VIEW, SidebarView, DASHBOARD_VIEW, BookmarkModal, WelcomeModal, FaviconCacheClearModal, FaviconConsentModal } from './ui.ts';
+import { ClippingsModal, DashboardView, OpenMarksHost, SIDEBAR_VIEW, SidebarView, DASHBOARD_VIEW, BookmarkModal, WelcomeModal, FaviconCacheClearModal, FaviconConsentModal } from './ui.ts';
 import { faviconCacheName, downloadFavicon, faviconCandidates } from './metadata.ts';
 import type { FaviconDownload } from './metadata.ts';
 import { OpenMarksSettingTab } from './settings.ts';
@@ -45,7 +46,12 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
   private faviconRetryTimers = new Map<string, ReturnType<typeof window.setTimeout>>();
   private refreshScheduler!: RefreshScheduler;
   get isImporting(): boolean { return this.importInProgress; }
-  onunload(): void { this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); this.clearFaviconRetryTimers(); void this.faviconCacheWriter?.stopAndFlush(); }
+  private browserSession = new BrowserSession();
+  async manageBrowserExtensions(): Promise<void> {
+    await this.initialization;
+    await this.browserSession.show(this);
+  }
+  onunload(): void { this.browserSession.stop(); this.faviconQueue?.cancel(); this.originFaviconRequests.clear(); this.refreshScheduler?.cancel(); this.clearFaviconRetryTimers(); void this.faviconCacheWriter?.stopAndFlush(); }
   async onload(): Promise<void> {
     void this.initialization.catch(() => {});
     this.registerObsidianProtocolHandler('openmarks-capture', async data => {
@@ -75,12 +81,28 @@ export default class OpenMarksPlugin extends Plugin implements OpenMarksHost {
     this.store = new BookmarkStore(this.app, this.defaultCollection);
     this.refreshScheduler = new RefreshScheduler(() => this.renderViews(), 60, 180, (error) => console.error('OpenMarks could not refresh its views.', error));
     this.createFaviconQueue();
+    if (Platform.isDesktopApp) this.addCommand({ id: 'browser-extensions', name: 'Manage browser extensions', callback: () => {
+      void this.manageBrowserExtensions().catch(() => new Notice('OpenMarks is still loading.'));
+    } });
     this.addSettingTab(new OpenMarksSettingTab(this.app, this, this));
     this.registerView(DASHBOARD_VIEW, (leaf) => new DashboardView(leaf, this));
     this.registerView(SIDEBAR_VIEW, (leaf) => new SidebarView(leaf, this));
     this.addCommand({ id: 'open-bookmark', name: 'Open bookmark', callback: () => {
       void this.initialization.then(() => new BookmarkPicker(this.app, this).open()).catch(error => new Notice(String(error)));
     } });
+    this.addCommand({ id: 'review-clippings', name: 'Review clippings', callback: () => {
+      void this.initialization.then(() => new ClippingsModal(this.app, this).open()).catch(error => new Notice(String(error)));
+    } });
+    this.addCommand({id:'save-clipping',name:'Bookmark current clipping',callback:()=> {
+      void this.initialization.then(() => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== 'md') throw Error('Open a Markdown clipping first.');
+        const draft = clippingDraft(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}, file.basename);
+        const existing = this.store.findAllByUrl(draft.url)[0];
+        if (existing) { new Notice('Already saved as ' + existing.title); return; }
+        new BookmarkModal(this.app,this,undefined,draft).open();
+      }).catch(error => new Notice(String(error)));
+    }});
     this.addCommand({ id: 'open-dashboard', name: 'Open bookmark manager', callback: () => void this.openDashboard() });
     this.addCommand({ id: 'add-bookmark', name: 'Add bookmark', callback: () => new BookmarkModal(this.app, this).open() });
     this.addCommand({ id: 'save-clipboard-url', name: 'Save URL from clipboard', callback: () => void this.saveClipboardUrl() });

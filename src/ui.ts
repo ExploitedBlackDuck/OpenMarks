@@ -1,10 +1,12 @@
+import { compareBookmark } from './comparison.ts';
+import { BookmarkDetailsModal, markdownSource } from './details.ts';
 import { ItemView, Menu, Modal, Notice, Setting, TFile, setIcon } from 'obsidian';
 import type { App, WorkspaceLeaf } from 'obsidian';
-import { searchBookmarks } from './model.ts';
+import { clippingDraft, clippingInbox, filterClippings, localDay, readSearches, searchBookmarks } from './model.ts';
 import type { Bookmark, BookmarkDraft, SearchFilters } from './model.ts';
-import { BookmarkStore, filesInFolder } from './storage.ts';
+import { frontmatterFrom, BookmarkStore, filesInFolder } from './storage.ts';
 import { enrichDraft, fetchPageMetadata } from './metadata.ts';
-import { exportBookmarkHtml, exportCsv, exportJson, parseBookmarkHtml, parseBookmarkJson, parseCsvBookmarks, parseMarkdownBookmarks, parsePlainTextUrls, previewImport, saveExportToVault } from './import-export.ts';
+import { exportBookmarkHtml, exportCsv, exportJson, parseXbel, importDifferences, parseBookmarkHtml, parseBookmarkJson, parseCsvBookmarks, parseMarkdownBookmarks, parsePlainTextUrls, previewImport, saveExportToVault } from './import-export.ts';
 import { createOpenOnce, favoriteButtonAccessibility, faviconInitials, isCardEnter, navigationCurrentAttribute, visibleTags } from './ui-behavior.ts';
 
 export const DASHBOARD_VIEW = 'openmarks-dashboard';
@@ -128,9 +130,21 @@ export class FaviconCacheClearModal extends Modal {
   }
 }
 
-function button(parent: HTMLElement, label: string, icon: string, action: () => void): HTMLButtonElement {
+function button(parent: HTMLElement, label: string, icon: string, action: () => void, templates?: Map<string, HTMLButtonElement>): HTMLButtonElement {
+  const template = templates?.get(icon);
+  if (template) {
+    const copy = template.cloneNode(true) as HTMLButtonElement;
+    copy.title = label;
+    copy.setAttribute('aria-label', label);
+    copy.addEventListener('click', action);
+    parent.appendChild(copy);
+    return copy;
+  }
   const el = parent.createEl('button', { cls: 'openmarks-icon-button', attr: { 'aria-label': label, title: label } });
-  setIcon(el, icon); el.addEventListener('click', action); return el;
+  setIcon(el, icon);
+  // Snapshot before adding bookmark-specific state or handlers.
+  if (templates) templates.set(icon, el.cloneNode(true) as HTMLButtonElement);
+  el.addEventListener('click', action); return el;
 }
 
 function showFaviconFallback(container: HTMLElement, item: Bookmark): void {
@@ -152,9 +166,19 @@ function renderFaviconIcon(container: HTMLButtonElement, item: Bookmark, app: Ap
   } else showFaviconFallback(container, item);
 }
 
+function watchDay(view: ItemView, refresh: () => void): void {
+  let day = localDay();
+  view.registerInterval(window.setInterval(() => {
+    const next = localDay();
+    if (next !== day) { day = next; refresh(); }
+  }, 60000));
+}
+
 export class DashboardView extends ItemView {
   private selecting = false;
   private selected = new Set<string>();
+  private visibleLimit = 100;
+  private selectionCount?: HTMLElement;
   private sidebarCollapsed = false;
   private filters: SearchFilters = { sort: 'created', descending: true };
   private searchQuery = '';
@@ -165,7 +189,10 @@ export class DashboardView extends ItemView {
   getViewType(): string { return DASHBOARD_VIEW; }
   getDisplayText(): string { return 'OpenMarks'; }
   getIcon(): string { return 'bookmark'; }
-  async onOpen(): Promise<void> { await this.render(); }
+  async onOpen(): Promise<void> {
+    watchDay(this, () => void this.render().catch(reportActionError));
+    await this.render();
+  }
   async onClose(): Promise<void> { this.contentEl.empty(); }
 
   updateFavicon(item: Bookmark): void {
@@ -198,12 +225,22 @@ export class DashboardView extends ItemView {
       this.sidebarCollapsed = !this.sidebarCollapsed; void this.render();
     }); collapse.setAttribute('aria-expanded', String(!this.sidebarCollapsed));
     const add = actions.createEl('button', { cls: 'openmarks-add-button' }); setIcon(add, 'plus'); add.createSpan({ text: 'Add bookmark' }); add.addEventListener('click', () => new BookmarkModal(this.app, this.host).open());
+    const inbox = actions.createEl('button', { cls: 'openmarks-labeled-button openmarks-clippings', text: 'Clippings' });
+    inbox.addEventListener('click', () => new ClippingsModal(this.app, this.host).open());
     const importButton = actions.createEl('button', { cls: 'openmarks-labeled-button', attr: { title: 'Import bookmarks' } }); setIcon(importButton, 'download'); importButton.createSpan({ text: 'Import' }); importButton.disabled = this.host.isImporting; importButton.addEventListener('click', () => { if (!this.host.isImporting) new ImportModal(this.app, this.host).open(); });
     const exportButton = actions.createEl('button', { cls: 'openmarks-labeled-button', attr: { title: 'Export bookmarks' } }); setIcon(exportButton, 'upload'); exportButton.createSpan({ text: 'Export' }); exportButton.addEventListener('click', () => new ExportModal(this.app, this.host.store).open());
     const selectButton = actions.createEl('button', { cls: 'openmarks-select-button', text: this.selecting ? 'Done' : 'Select' });
     selectButton.addEventListener('click', () => { this.selecting = !this.selecting; this.selected.clear(); void this.render(); });
     if (this.selecting) {
-      actions.createSpan({ cls: 'openmarks-count', text: `${this.selected.size} selected` });
+      this.selectionCount = actions.createSpan({ cls: 'openmarks-count', text: `${this.selected.size} selected`, attr: { 'aria-live': 'polite' } });
+      const copyList = actions.createEl('button', {text: 'Copy reading list'});
+      onAction(copyList,'click',async()=>{
+        if (!this.selected.size) { new Notice('Select bookmarks first.'); return; }
+        const ordered = searchBookmarks(this.host.store.all(), this.filters).filter(item=>this.selected.has(item.id));
+        if (ordered.length !== this.selected.size) { new Notice('Some selections are hidden or missing. Clear filters or select again.'); return; }
+        await navigator.clipboard.writeText(ordered.map(item=>'- '+markdownSource(item)).join('\n'));
+        new Notice('Copied '+ordered.length+' Markdown links.');
+      });
       const markRead = actions.createEl('button', { text: 'Mark read' });
       onAction(markRead, 'click', async () => { for (const id of this.selected) await this.host.store.update(id, { status: 'read' }); this.selected.clear(); await this.host.refresh(); });
       const archive = actions.createEl('button', { text: 'Archive' });
@@ -238,10 +275,14 @@ export class DashboardView extends ItemView {
     const active = this.filters;
     const filterName = this.activeFilterLabel;
     const quickButtons = new Map<string, HTMLButtonElement>();
-    for (const name of ['All bookmarks', 'Favorites', 'Unread', 'Recently added']) {
+    for (const name of ['All bookmarks', 'Favorites', 'Unread', 'Recently added', 'Due for review']) {
       const chip = quickFilters.createEl('button', { cls: 'openmarks-filter-chip', text: name });
       chip.setAttribute('aria-pressed', String(name === filterName)); quickButtons.set(name, chip);
       if (name === filterName) chip.addClass('is-active');
+    }
+    if (filterName.startsWith('Search · ')) {
+      const clear = quickFilters.createEl('button',{text:filterName+' ×',attr:{'aria-label':'Clear saved search'}});
+      clear.addEventListener('click',()=>{this.visibleLimit=100;this.searchQuery='';this.activeFilterLabel='All bookmarks';this.filters={sort:'created',descending:true};void this.render();});
     }
     const filters = main.createDiv({ cls: 'openmarks-controls' });
     const select = filters.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Sort bookmarks' } });
@@ -250,11 +291,74 @@ export class DashboardView extends ItemView {
     const viewToggle = filters.createEl('select', { cls: 'dropdown openmarks-density', attr: { 'aria-label': 'Display density' } });
     [['comfortable','Comfortable'],['compact','Compact'],['gallery','Gallery'],['list','List']].forEach(([value,label]) => viewToggle.createEl('option', { value, text: label }));
     viewToggle.value = this.density;
+    const filterChoices = (field: 'tag' | 'domain', label: string) => {
+      const counts = new Map<string, number>();
+      for (const item of this.host.store.all()) {
+        const values = field === 'tag' ? item.tags : [item.domain];
+        for (const value of new Set(values.map(v => v.toLocaleLowerCase()))) {
+          if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+        }
+      }
+      const choice = filters.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Filter by ' + field } });
+      choice.createEl('option', { value: '', text: label });
+      if (active[field] && !counts.has(active[field])) counts.set(active[field], 0);
+      for (const [value, count] of [...counts].sort(([a],[b]) => a.localeCompare(b))) {
+        choice.createEl('option', { value, text: value + ' (' + count + ')' });
+      }
+      choice.value = active[field] ?? '';
+      choice.addEventListener('change', () => { active[field] = choice.value || undefined; draw(); });
+      return choice;
+    };
+    const tagChoice = filterChoices('tag', 'All tags');
+    const domainChoice = filterChoices('domain', 'All domains');
+    if (typeof this.app.loadLocalStorage === 'function') {
+      const key = 'openmarks.saved-searches.v1';
+      const read = () => readSearches(this.app.loadLocalStorage(key));
+      const panel = controls.createEl('details', { cls:'openmarks-saved' });
+      panel.createEl('summary', { text:'Saved searches' });
+      const label = panel.createEl('input', { attr:{type:'text',placeholder:'Name this search','aria-label':'Search name',maxlength:'80'} });
+      const save = panel.createEl('button', { text:'Save current search' });
+      const list = panel.createDiv();
+      const show = () => {
+        list.empty();
+        for (const row of read()) {
+          const line = list.createDiv();
+          const apply = line.createEl('button',{text:row.name});
+          apply.addEventListener('click', () => {
+            this.visibleLimit = 100;
+            this.filters = {...row.filters};
+            if (this.filters.createdAfter) this.filters.createdAfter = recentBookmarksCutoff();
+            this.activeFilterLabel = 'Search · ' + row.name;
+            this.searchQuery = row.filters.query ?? '';
+            void this.render();
+          });
+          const remove = line.createEl('button',{text:'Remove',attr:{'aria-label':'Remove saved search '+row.name}});
+          remove.addEventListener('click', () => {
+            try { this.app.saveLocalStorage(key, read().filter(x=>x.name!==row.name)); show(); }
+            catch { new Notice('Couldn’t remove the search.'); }
+          });
+        }
+      };
+      save.addEventListener('click', () => {
+        const name = label.value.trim();
+        if (!name) { new Notice('Enter a search name.'); return; }
+        try {
+          const rows = read();
+          if (rows.some(x=>x.name.toLowerCase()===name.toLowerCase())) { new Notice('Choose a different search name.'); return; }
+          if (rows.length>=50) { new Notice('Remove a saved search first.'); return; }
+          this.app.saveLocalStorage(key, [...rows,{name,filters:{...active}}]);
+          label.value=''; show();
+        } catch { new Notice('Couldn’t save the search.'); }
+      });
+      show();
+    }
     const grid = main.createDiv({ cls: 'openmarks-grid' });
     const collectionPaths = [...new Set(this.host.store.all().map((item) => item.collection))].filter(Boolean).sort((a,b) => a.localeCompare(b));
     const activate = (label: string, next: SearchFilters): void => {
+      quickFilters.querySelector('[aria-label="Clear saved search"]')?.remove();
       this.activeFilterLabel = label;
-      Object.assign(active, { openedOnly: undefined, favorite: undefined, status: undefined, collection: undefined, createdAfter: undefined, sort: 'created', descending: true, query: this.searchQuery }, next, { query: this.searchQuery });
+      tagChoice.value = domainChoice.value = '';
+      Object.assign(active, { dueOnly: undefined, tag: undefined, domain: undefined, openedOnly: undefined, favorite: undefined, status: undefined, collection: undefined, createdAfter: undefined, sort: 'created', descending: true, query: this.searchQuery }, next, { query: this.searchQuery });
       select.value = active.sort ?? 'created';
       quickButtons.forEach((el, key) => { const isActive = key === label; el.classList.toggle('is-active', isActive); el.setAttribute('aria-pressed', String(isActive)); });
       navigation.querySelectorAll<HTMLElement>('[data-filter]').forEach((el) => {
@@ -264,7 +368,7 @@ export class DashboardView extends ItemView {
       });
       draw();
     };
-    quickButtons.forEach((el, label) => el.addEventListener('click', () => activate(label, label === 'Favorites' ? { favorite: true } : label === 'Unread' ? { status: 'unread' } : label === 'Recently added' ? { sort: 'created', descending: true, createdAfter: recentBookmarksCutoff() } : { sort: 'created', descending: true })));
+    quickButtons.forEach((el, label) => el.addEventListener('click', () => activate(label, label === 'Due for review' ? { dueOnly: true } : label === 'Favorites' ? { favorite: true } : label === 'Unread' ? { status: 'unread' } : label === 'Recently added' ? { sort: 'created', descending: true, createdAfter: recentBookmarksCutoff() } : { sort: 'created', descending: true })));
     navigation.createDiv({ cls: 'openmarks-nav-title', text: 'Library' });
     const allItems = this.host.store.all();
     const addNav = (label: string, icon: string, next: SearchFilters, count?: number): void => {
@@ -278,12 +382,23 @@ export class DashboardView extends ItemView {
     addNav('Favorites', 'star', { favorite: true }, allItems.filter((item) => item.favorite).length);
     addNav('Unread', 'circle', { status: 'unread' }, allItems.filter((item) => item.status === 'unread').length);
     addNav('Recently added', 'clock-3', { sort: 'created', descending: true, createdAfter: recentBookmarksCutoff() }, allItems.filter((item) => item.created >= recentBookmarksCutoff()).length);
+    const today = localDay();
+    addNav('Due for review', 'calendar-clock', { dueOnly: true }, allItems.filter(item => item.openmarks_review_date && item.openmarks_review_date <= today).length);
     addNav('Recently opened', 'history', { openedOnly: true, sort: 'opened', descending: true }, allItems.filter((item) => Boolean(item.last_opened)).length);
     navigation.createDiv({ cls: 'openmarks-nav-title openmarks-nav-section', text: 'Collections' });
     const tree = new Map<string, { path: string; children: Map<string, unknown> }>();
+    const prefixCounts = new Map<string, number>();
+    for (const item of allItems) {
+      const parts = item.collection.split('/').filter(Boolean);
+      let path = '';
+      for (const part of parts.slice(0,64)) {
+        path = path ? path+'/'+part : part;
+        prefixCounts.set(path,(prefixCounts.get(path) ?? 0)+1);
+      }
+    }
     for (const path of collectionPaths) {
       let cursor = tree; let cumulative = '';
-      for (const segment of path.split('/').filter(Boolean)) {
+      for (const segment of path.split('/').filter(Boolean).slice(0,64)) {
         cumulative = cumulative ? `${cumulative}/${segment}` : segment;
         if (!cursor.has(segment)) cursor.set(segment, { path: cumulative, children: new Map() });
         cursor = cursor.get(segment)!.children as Map<string, { path: string; children: Map<string, unknown> }>;
@@ -297,13 +412,13 @@ export class DashboardView extends ItemView {
           details.dataset.collectionPath = node.path; details.open = this.expandedCollections.has(node.path);
           details.addEventListener('toggle', () => { if (details.open) this.expandedCollections.add(node.path); else this.expandedCollections.delete(node.path); });
           const summary = details.createEl('summary', { cls: 'openmarks-tree-summary', attr: { 'data-filter': node.path, 'aria-current': navigationCurrentAttribute(node.path === filterName) } }); setIcon(summary, 'chevron-right'); summary.createSpan({ text: label });
-          summary.createSpan({ cls: 'openmarks-nav-count', text: String(allItems.filter((item) => item.collection === node.path || item.collection.startsWith(`${node.path}/`)).length) });
+          summary.createSpan({ cls: 'openmarks-nav-count', text: String(prefixCounts.get(node.path) ?? 0) });
           summary.addEventListener('click', () => activate(node.path, { collection: node.path }));
           const child = details.createDiv({ cls: 'openmarks-tree-children' });
-          const choose = child.createEl('button', { cls: 'openmarks-tree-select', attr: { type: 'button', 'aria-label': `Filter collection ${node.path}`, 'data-filter': node.path, 'aria-current': navigationCurrentAttribute(node.path === filterName) } }); choose.createSpan({ text: `All ${label}` }); choose.createSpan({ cls: 'openmarks-nav-count', text: String(allItems.filter((item) => item.collection === node.path || item.collection.startsWith(`${node.path}/`)).length) }); choose.addEventListener('click', () => activate(node.path, { collection: node.path }));
+          const choose = child.createEl('button', { cls: 'openmarks-tree-select', attr: { type: 'button', 'aria-label': `Filter collection ${node.path}`, 'data-filter': node.path, 'aria-current': navigationCurrentAttribute(node.path === filterName) } }); choose.createSpan({ text: `All ${label}` }); choose.createSpan({ cls: 'openmarks-nav-count', text: String(prefixCounts.get(node.path) ?? 0) }); choose.addEventListener('click', () => activate(node.path, { collection: node.path }));
           renderTree(child, node.children as Map<string, { path: string; children: Map<string, unknown> }>);
         } else {
-          const leaf = parent.createEl('button', { cls: 'openmarks-tree-leaf', attr: { type: 'button', title: node.path, 'aria-label': `Filter collection ${node.path}`, 'data-filter': node.path, 'aria-current': navigationCurrentAttribute(node.path === filterName) } }); leaf.createSpan({ text: label }); leaf.createSpan({ cls: 'openmarks-nav-count', text: String(allItems.filter((item) => item.collection === node.path).length) });
+          const leaf = parent.createEl('button', { cls: 'openmarks-tree-leaf', attr: { type: 'button', title: node.path, 'aria-label': `Filter collection ${node.path}`, 'data-filter': node.path, 'aria-current': navigationCurrentAttribute(node.path === filterName) } }); leaf.createSpan({ text: label }); leaf.createSpan({ cls: 'openmarks-nav-count', text: String(prefixCounts.get(node.path) ?? 0) });
           leaf.addEventListener('click', () => activate(node.path, { collection: node.path }));
         }
       }
@@ -311,27 +426,64 @@ export class DashboardView extends ItemView {
     renderTree(navigation, tree);
     navigation.querySelectorAll('[data-filter]').forEach(el => el.classList.toggle('is-active', el.getAttribute('data-filter') === filterName));
     if (!collectionPaths.length) navigation.createDiv({ cls: 'openmarks-nav-empty', text: 'Your collections will appear here.' });
-    const draw = (): void => {
+    // Scoped to this dashboard render. Store edits replace the Bookmark object.
+    const cards = new Map<Bookmark, HTMLElement>();
+    const templates = new Map<string, HTMLButtonElement>();
+    let layoutDensity = this.density;
+    let currentCollection = active.collection;
+    const draw = (restore = false): void => {
+      if (layoutDensity !== this.density || currentCollection !== active.collection) {
+        cards.clear();
+        layoutDensity = this.density;
+        currentCollection = active.collection;
+      }
+      if (!restore) this.visibleLimit = 100;
       grid.empty(); const found = searchBookmarks(this.host.store.all(), active);
       if (this.host.automaticFavicons) this.host.enqueueFavicons(found, 20);
       faviconProgress.setText(this.host.faviconProgressText);
       if (!found.length) { grid.createDiv({ cls: 'openmarks-empty', text: this.host.store.all().length ? 'No bookmarks match the current filters.' : 'Your bookmark library is empty. Add a bookmark to get started.' }); return; }
       root.dataset.density = this.density;
-      for (const item of found) this.renderCard(grid, item, this.density !== 'list');
+      let offset = 0;
+      const next = (limit: number) => {
+        this.visibleLimit = limit;
+        const batch = grid.ownerDocument.createDocumentFragment();
+        for (const item of found.slice(offset, limit)) {
+          let card = cards.get(item);
+          if (!card) {
+            card = this.renderCard(grid.ownerDocument, item, this.density !== 'list', templates);
+            if (!this.selecting && cards.size < 200) cards.set(item, card);
+          }
+          batch.appendChild(card);
+        }
+        grid.appendChild(batch);
+        offset = limit;
+        if (offset < found.length) {
+          const more = grid.createEl('button', { text: 'Show more (' + (found.length - offset) + ' remaining)' });
+          more.addEventListener('click', () => {
+            const moveFocus = grid.ownerDocument.activeElement === more;
+            const start = grid.childElementCount - 1;
+            more.remove();
+            next(offset + 100);
+            if (moveFocus) (grid.children.item(start) as HTMLElement | null)?.focus();
+          }, { once: true });
+        }
+      };
+      next(this.visibleLimit);
     };
     search.value = this.searchQuery;
     search.dataset.focusKey = 'search';
     search.addEventListener('input', () => { this.searchQuery = search.value; active.query = this.searchQuery; draw(); });
     select.addEventListener('change', () => { active.sort = select.value as SearchFilters['sort']; draw(); });
     viewToggle.addEventListener('change', () => { this.density = viewToggle.value as typeof this.density; void this.host.setDisplayMode(this.density); draw(); });
-    draw();
+    draw(true);
     root.scrollTop = previousScroll;
     if (focused) [...root.querySelectorAll<HTMLElement>('[data-focus-key]')].find((element) => element.dataset.focusKey === focused)?.focus();
   }
 
-  private renderCard(parent: HTMLElement, item: Bookmark, cards: boolean): void {
+  private renderCard(doc: Document, item: Bookmark, cards: boolean, templates: Map<string, HTMLButtonElement>): HTMLElement {
     const hasGalleryPreview = this.density === 'gallery' && Boolean(item.preview_image && !item.preview_image.startsWith('http'));
-    const card = parent.createDiv({ cls: `${cards ? 'openmarks-card' : 'openmarks-row'}${this.density === 'gallery' && !hasGalleryPreview ? ' openmarks-card-no-preview' : ''}` });
+    const card = doc.createElement('div');
+    card.className = `${cards ? 'openmarks-card' : 'openmarks-row'}${this.density === 'gallery' && !hasGalleryPreview ? ' openmarks-card-no-preview' : ''}`;
     card.dataset.bookmarkId = item.id;
     card.tabIndex = 0; card.setAttribute('role', 'article');
     const ownerWindow = card.ownerDocument.defaultView ?? window;
@@ -341,7 +493,7 @@ export class DashboardView extends ItemView {
       const check = checkLabel.createEl('input', { attr: { type: 'checkbox', 'aria-label': `Select ${item.title}` } });
       check.dataset.focusKey = `bookmark:${item.id}:select`;
       check.checked = this.selected.has(item.id);
-      check.addEventListener('change', () => { if (check.checked) this.selected.add(item.id); else this.selected.delete(item.id); void this.render(); });
+      check.addEventListener('change', () => { if (check.checked) this.selected.add(item.id); else this.selected.delete(item.id); this.selectionCount?.setText(`${this.selected.size} selected`); });
     }
     const icon = card.createEl('button', { cls: 'openmarks-favicon', attr: { type: 'button', 'aria-label': `Open ${item.title}`, title: `Open ${item.domain}`, 'data-bookmark-id': item.id, 'data-focus-key': `bookmark:${item.id}:icon` } });
     icon.addEventListener('click', openOnce);
@@ -364,6 +516,7 @@ export class DashboardView extends ItemView {
       const collectionLabel = item.collection.split('/').filter(Boolean).at(-1) ?? item.collection;
       meta.createSpan({ cls: 'openmarks-collection', text: collectionLabel, attr: { title: item.collection } });
     }
+    if (item.openmarks_review_date) main.createDiv({ cls: 'openmarks-review-date', text: 'Review ' + item.openmarks_review_date });
     if (item.description) main.createDiv({ cls: 'openmarks-description', text: item.description });
     if (item.tags.length) {
       const tags = main.createDiv({ cls: 'openmarks-tags' });
@@ -373,13 +526,14 @@ export class DashboardView extends ItemView {
     }
     const tools = card.createDiv({ cls: 'openmarks-card-tools' });
     const favoriteA11y = favoriteButtonAccessibility(item.title, item.favorite);
-    const favorite = button(tools, favoriteA11y.label, 'star', () => { void this.host.store.update(item.id, { favorite: !item.favorite }).then(() => this.host.refresh()).catch(reportActionError); });
+    const favorite = button(tools, favoriteA11y.label, 'star', () => { void this.host.store.update(item.id, { favorite: !item.favorite }).then(() => this.host.refresh()).catch(reportActionError); }, templates);
     favorite.setAttribute('aria-pressed', favoriteA11y.pressed);
     favorite.dataset.focusKey = `bookmark:${item.id}:favorite`;
     if (item.favorite) favorite.addClass('is-favorite');
-    button(tools, 'Bookmark actions', 'more-horizontal', () => this.contextMenu(item, tools));
+    button(tools, 'Bookmark actions', 'more-horizontal', () => this.contextMenu(item, tools), templates);
     card.addEventListener('contextmenu', (event) => { event.preventDefault(); this.contextMenu(item, card, event); });
     card.addEventListener('keydown', (event) => { if (isCardEnter(event.key, event.target, card)) openOnce(event); });
+    return card;
   }
 
   private renderPreviewFallback(container: HTMLElement, item: Bookmark, message: string): void {
@@ -388,8 +542,21 @@ export class DashboardView extends ItemView {
     fallback.createDiv({ cls: 'openmarks-preview-hint', text: message });
   }
 
+  private showDetails(item: Bookmark): void {
+    new BookmarkDetailsModal(this.app, item, domain => {
+      this.visibleLimit = 100;
+      this.activeFilterLabel = 'All bookmarks';
+      this.searchQuery = '';
+      this.filters = { domain, sort: 'created', descending: true };
+      void this.render().then(() => {
+        this.contentEl.querySelector<HTMLSelectElement>('[aria-label="Filter by domain"]')?.focus();
+      }).catch(reportActionError);
+    }).open();
+  }
+
   private contextMenu(item: Bookmark, target: HTMLElement, event?: MouseEvent): void {
     const menu = new Menu();
+    menu.addItem(entry => entry.setTitle('Bookmark details').setIcon('info').onClick(() => this.showDetails(item)));
     menu.addItem((entry) => { entry.setTitle('Open bookmark').setIcon('external-link').onClick(() => void this.host.openBookmark(item)); });
     menu.addItem((entry) => { entry.setTitle('Copy URL').setIcon('copy').onClick(() => void navigator.clipboard.writeText(item.url).then(() => new Notice('URL copied.')).catch(reportActionError)); });
     menu.addItem((entry) => { entry.setTitle('Edit bookmark').setIcon('pencil').onClick(() => new BookmarkModal(this.app, this.host, item).open()); });
@@ -408,7 +575,7 @@ export class SidebarView extends ItemView {
   getViewType(): string { return SIDEBAR_VIEW; }
   getDisplayText(): string { return 'OpenMarks'; }
   getIcon(): string { return 'bookmark'; }
-  async onOpen(): Promise<void> { this.render(); }
+  async onOpen(): Promise<void> { watchDay(this, () => this.render()); this.render(); }
   async onClose(): Promise<void> { this.contentEl.empty(); }
   render(): void {
     const root = this.contentEl; const previous = root.querySelector<HTMLInputElement>('input.openmarks-search');
@@ -443,6 +610,8 @@ export class SidebarView extends ItemView {
     navItem('Favorites', 'star', { favorite: true, sort: 'created', descending: true }, all.filter((b) => b.favorite).length);
     navItem('Recently added', 'clock-3', { sort: 'created', descending: true, createdAfter: recentBookmarksCutoff() }, all.filter((b) => b.created >= recentBookmarksCutoff()).length);
     navItem('Recently opened', 'history', { openedOnly: true, sort: 'opened', descending: true }, all.filter((b) => Boolean(b.last_opened)).length);
+    const today = localDay();
+    navItem('Due for review', 'calendar-clock', { dueOnly: true }, all.filter(b => b.openmarks_review_date && b.openmarks_review_date <= today).length);
     navItem('Unread', 'circle', { status: 'unread', sort: 'created', descending: true }, all.filter((b) => b.status === 'unread').length);
     nav.createDiv({ cls: 'openmarks-section-label', text: 'Collections' });
     collections.forEach((collection) => navItem(collection.split('/').at(-1) || collection, 'folder', { collection, sort: 'created', descending: true }, all.filter((b) => b.collection === collection).length));
@@ -456,9 +625,67 @@ export class SidebarView extends ItemView {
   }
 }
 
+export class ClippingsModal extends Modal {
+  constructor(app: App, private host: OpenMarksHost) { super(app); }
+  onOpen(): void {
+    this.titleEl.setText('Clippings inbox');
+    const notes = Array.from(filesInFolder(this.app, 'Clippings'))
+      .filter(file => file.extension === 'md')
+      .map(file => ({ path: file.path, basename: file.basename, properties: this.app.metadataCache.getFileCache(file)?.frontmatter ?? {} }));
+    const { pending, existing, skipped } = clippingInbox(notes, url => !!this.host.store.findByUrl(url));
+    const body = this.contentEl;
+    body.empty();
+    body.createEl('p', { text: pending.length + ' to review · ' + existing + ' already saved · ' + skipped + ' missing or invalid sources' });
+    if (!pending.length || skipped) body.createEl('p', { text: 'Add a Markdown note under Clippings with an HTTP or HTTPS source or url property. Reopen to refresh.' });
+    const search = body.createEl('input', { cls: 'openmarks-clip-search', attr: {
+      type: 'search', 'aria-label': 'Search clippings', placeholder: 'Search title, path or URL'
+    } });
+    const status = body.createEl('p', { attr: { role: 'status' } });
+    let matches = pending;
+    let offset = 0, busy = false;
+    const list = body.createDiv({ cls: 'openmarks-clipping-list' });
+    const more = body.createEl('button', { text: 'Show more' });
+    const page = () => {
+      for (const { path, draft } of matches.slice(offset, offset + 40)) {
+        const row = new Setting(list).setName(draft.title || path).setDesc(path);
+        row.descEl.createDiv({ text: draft.url });
+        const button = row.controlEl.createEl('button', { text: 'Review', attr: { 'aria-label': 'Review ' + path } });
+        onAction(button, 'click', async () => {
+          if (busy) return;
+          busy = true;
+          try {
+            const file = this.app.vault.getAbstractFileByPath(path);
+            if (!(file instanceof TFile)) throw Error();
+            const current = clippingDraft(frontmatterFrom(await this.app.vault.read(file)), file.basename);
+            if (!button.isConnected) return;
+            if (file.path !== path || current.url !== draft.url || current.title !== draft.title) throw Error();
+            if (this.host.store.findByUrl(current.url)) { new Notice('Already saved. Reopen Clippings to refresh.'); return; }
+            this.close();
+            new BookmarkModal(this.app, this.host, undefined, current).open();
+          } catch { new Notice('Couldn’t verify this clipping. Reopen Clippings and check its source.'); }
+          finally { busy = false; }
+        });
+      }
+      offset = Math.min(matches.length, offset + 40);
+      status.setText(matches.length ? 'Showing ' + offset + ' of ' + matches.length : 'No matching clippings');
+      more.hidden = offset >= matches.length;
+    };
+    more.addEventListener('click', page);
+    search.addEventListener('input', () => {
+      matches = filterClippings(pending, search.value);
+      offset = 0;
+      list.empty();
+      page();
+    });
+    body.createEl('button', { text: 'Close', cls: 'openmarks-clip-close' }).addEventListener('click', () => this.close());
+    page();
+  }
+  onClose(): void { this.contentEl.empty(); }
+}
+
 export class BookmarkModal extends Modal {
   private values: BookmarkDraft;
-  constructor(app: App, private host: OpenMarksHost, private item?: Bookmark) { super(app); this.values = item ? { ...item } : { url: '', collection: host.defaultCollection }; }
+  constructor(app: App, private host: OpenMarksHost, private item?: Bookmark, initial?: BookmarkDraft) { super(app); this.values = item ? { ...item } : { url: '', collection: host.defaultCollection, ...initial }; }
   onOpen(): void {
     this.modalEl.addClass('openmarks-modal'); this.titleEl.setText(this.item ? 'Edit bookmark' : 'Add bookmark');
     const { contentEl } = this; contentEl.empty();
@@ -471,6 +698,11 @@ export class BookmarkModal extends Modal {
       if (key === 'notes') setting.addTextArea((control) => { control.setPlaceholder(placeholder).setValue(String(this.values[key] ?? '')).onChange((value) => { this.values.notes = value; }); control.inputEl.rows = 3; inputs.set(key, control.inputEl); });
       else setting.addText((control) => { control.setPlaceholder(placeholder).setValue(key === 'tags' ? (this.values.tags ?? []).join(', ') : String(this.values[key] ?? '')).onChange((value) => { if (key === 'tags') this.values.tags = value.split(',').map((tag) => tag.trim()).filter(Boolean); else Object.assign(this.values, { [key]: value }); }); if (key === 'url') control.inputEl.type = 'url'; inputs.set(key, control.inputEl); });
     }
+    const review = new Setting(contentEl).setName('Review date');
+    const date = review.controlEl.createEl('input', { attr: { type: 'date', 'aria-label': 'Review date', min: '0001-01-01', max: '9999-12-31' } });
+    date.value = this.values.openmarks_review_date ?? '';
+    inputs.set('openmarks_review_date', date);
+    review.controlEl.createEl('button', { text: 'Clear date', attr: { type: 'button' } }).addEventListener('click', () => { date.value = ''; date.focus(); });
     const options = contentEl.createDiv({ cls: 'openmarks-modal-options' });
     const favoriteLabel = options.createEl('label'); const favorite = favoriteLabel.createEl('input', { attr: { type: 'checkbox' } }); favorite.checked = this.values.favorite ?? false; favoriteLabel.appendText(' Favorite'); favorite.addEventListener('change', () => { this.values.favorite = favorite.checked; });
     const status = options.createEl('select', { cls: 'dropdown' }); ['unread','read','archived'].forEach((v) => status.createEl('option', { value: v, text: v[0].toUpperCase() + v.slice(1) })); status.value = this.values.status ?? 'unread'; status.addEventListener('change', () => { this.values.status = status.value as Bookmark['status']; });
@@ -480,6 +712,7 @@ export class BookmarkModal extends Modal {
     });
     const save = actions.createEl('button', { cls: 'mod-cta', text: this.item ? 'Save changes' : 'Save bookmark' }); onAction(save, 'click', async () => {
       this.readInputs(inputs); try {
+        if (!date.checkValidity()) { date.reportValidity(); return; }
         const urlChanged = Boolean(this.item && this.values.url !== this.item.url);
         if (!this.item || urlChanged) {
           const wantsMetadata = !this.values.title?.trim() || !this.values.description?.trim() || !this.values.favicon;
@@ -490,7 +723,7 @@ export class BookmarkModal extends Modal {
             } catch { /* Metadata is optional so offline saves still work. */ }
           }
         }
-        const editableFields: (keyof BookmarkDraft)[] = ['url', 'title', 'description', 'collection', 'tags', 'favorite', 'status', 'notes', 'favicon'];
+        const editableFields: (keyof BookmarkDraft)[] = ['url', 'title', 'description', 'collection', 'tags', 'favorite', 'status', 'notes', 'favicon', 'openmarks_review_date'];
         const changed: Partial<BookmarkDraft> = {};
         if (this.item) {
           for (const key of editableFields) {
@@ -569,19 +802,21 @@ export class ImportModal extends Modal {
     this.locked = this.host.beginImport();
     if (!this.locked) { new Notice('An import is already in progress.'); this.close(); return; }
     this.titleEl.setText('Import bookmarks'); this.modalEl.addClass('openmarks-modal');
-    this.contentEl.createEl('p', { text: 'Choose a browser HTML, CSV, or JSON export. OpenMarks previews new items and duplicates before saving.' });
-    const input = this.contentEl.createEl('input', { attr: { type: 'file', multiple: 'true', accept: '.html,.htm,.csv,.json,.md,.txt,text/html,text/csv,application/json,text/markdown,text/plain' } });
+    this.contentEl.createEl('p', { text: 'Choose HTML, plain XBEL, CSV, JSON, Markdown or text. Only new URLs will be added. Existing notes and the source files stay unchanged.' });
+    const input = this.contentEl.createEl('input', { attr: { type: 'file', multiple: 'true', accept: '.xbel,.xml,.html,.htm,.csv,.json,.md,.txt,text/html,text/csv,application/json,text/markdown,text/plain' } });
     const preview = this.contentEl.createDiv({ cls: 'openmarks-import-preview' });
     const progress = this.contentEl.createDiv({ cls: 'openmarks-import-progress', attr: { 'aria-live': 'polite' } });
     onAction(input, 'change', async () => {
+      if (this.loading || this.processing || this.cancelRequested) return;
+      preview.empty(); progress.setText('');
       const files = [...(input.files ?? [])]; if (!files.length) return;
       if (files.reduce((sum, file) => sum + file.size, 0) > 10_000_000) { preview.setText('Selected files exceed the 10 MB import limit.'); return; }
-      this.loading = true;
+      this.loading = true; input.disabled = true;
       try {
         progress.setText('Reading and validating files…');
         const parsed = await Promise.all(files.map(async (file) => {
           const content = await file.text(); const ext = file.name.split('.').pop()?.toLowerCase();
-          return ext === 'csv' ? parseCsvBookmarks(content) : ext === 'json' ? parseBookmarkJson(content) : ['md','markdown'].includes(ext ?? '') ? parseMarkdownBookmarks(content) : ext === 'txt' ? parsePlainTextUrls(content) : parseBookmarkHtml(content);
+          return ext === 'xbel' || ext === 'xml' ? parseXbel(content) : ext === 'csv' ? parseCsvBookmarks(content) : ext === 'json' ? parseBookmarkJson(content) : ['md','markdown'].includes(ext ?? '') ? parseMarkdownBookmarks(content) : ext === 'txt' ? parsePlainTextUrls(content) : parseBookmarkHtml(content);
         }));
         if (this.cancelRequested) return;
         const rows = parsed.flat();
@@ -589,9 +824,58 @@ export class ImportModal extends Modal {
         progress.setText('');
         preview.empty(); preview.createEl('p', { text: `${result.rows.length} new · ${result.duplicates.length} duplicates · ${result.invalid.length} invalid` });
         result.invalid.slice(0, 8).forEach((bad) => preview.createDiv({ text: `Line ${bad.sourceLine}: ${bad.reason}`, cls: 'openmarks-import-error' }));
-        result.duplicates.slice(0, 8).forEach((dup) => preview.createDiv({ text: `Duplicate: ${dup.url}`, cls: 'openmarks-import-duplicate' }));
+        const matches = result.duplicates.map(dup => ({
+          ...dup, fields: dup.existing ? importDifferences(dup.existing, dup.incoming) : [],
+        }));
+        if (matches.length) {
+          const changed = matches.filter(d => d.fields.length).length;
+          const repeated = matches.filter(d => d.savedCount === 0).length;
+          const ambiguous = matches.filter(d => d.savedCount > 1).length;
+          const priority = (d: typeof matches[number]) => d.savedCount > 1 ? 0 : d.fields.length ? 1 : 2;
+          matches.sort((a, b) => priority(a) - priority(b));
+          preview.createEl('p', { text: `${ambiguous} ambiguous · ${changed} with metadata differences · ${matches.length - changed - repeated - ambiguous} matching metadata · ${repeated} repeated in selection. These counts exclude notes. Existing bookmarks stay unchanged.` });
+          const list = preview.createDiv();
+          let offset = 0;
+          const more = preview.createEl('button', { text: 'Show more duplicates' });
+          const show = () => {
+            for (const { existing, incoming, fields, url, savedCount } of matches.slice(offset, offset + 25)) {
+              const row = list.createEl('details', { cls: 'openmarks-import-duplicate' });
+              row.createEl('summary', { text: (savedCount > 1 ? 'Ambiguous · ' + savedCount + ' saved bookmarks' : existing ? fields.length ? 'Different metadata' : 'Already saved' : 'Repeated in selection') + ' · ' + url });
+              row.createDiv({ text: incoming.title });
+              if (savedCount > 1) row.createDiv({ text: 'Skipped. Search for this URL in the dashboard to review all saved copies.' });
+              if (existing) {
+                const toggle = row.createEl('button', { text: 'Compare bookmarks', attr: { type: 'button', 'aria-expanded': 'false' } });
+                const container = row.createDiv();
+                const close = () => {
+                  container.empty();
+                  toggle.setText('Compare bookmarks');
+                  toggle.setAttribute('aria-expanded', 'false');
+                };
+                row.addEventListener('toggle', () => { if (!row.open) close(); });
+                toggle.addEventListener('click', () => {
+                  if (toggle.getAttribute('aria-expanded') === 'true') { close(); return; }
+                  compareBookmark(container, existing, incoming);
+                  toggle.setText('Close comparison');
+                  toggle.setAttribute('aria-expanded', 'true');
+                });
+              }
+              if (existing) for (const key of fields) {
+                row.createEl('strong', { text: key === 'openmarks_review_date' ? 'Review date' : key });
+                row.createDiv({ text: 'Saved · ' + (String(existing[key]) || '—') });
+                row.createDiv({ text: 'Incoming · ' + (String(incoming[key]) || '—') });
+              }
+            }
+            offset += 25;
+            more.hidden = offset >= matches.length;
+          };
+          more.addEventListener('click', show);
+          show();
+        }
         const commit = preview.createEl('button', { cls: 'mod-cta', text: `Import ${result.rows.length} bookmarks` }); commit.disabled = !result.rows.length;
+        const dismiss = preview.createEl('button', { text: 'Cancel', cls: 'openmarks-cancel-preview' });
+        dismiss.addEventListener('click', () => { if (!this.processing) this.close(); });
         onAction(commit, 'click', async () => {
+          dismiss.hidden = true;
           if (this.processing || this.cancelRequested) return;
           this.processing = true; input.disabled = true; commit.disabled = true;
           const cancel = preview.createEl('button', { text: 'Cancel import' }); cancel.addEventListener('click', () => { this.cancelRequested = true; cancel.disabled = true; progress.setText('Cancelling after the current bookmark…'); });
@@ -616,7 +900,7 @@ export class ImportModal extends Modal {
         });
       } catch (error) { progress.setText(''); preview.setText(error instanceof Error ? error.message : 'Could not read this file.'); }
       finally {
-        this.loading = false;
+        this.loading = false; input.disabled = false;
         if (this.cancelRequested && !this.processing && this.locked) { this.host.endImport(); this.locked = false; }
       }
     });

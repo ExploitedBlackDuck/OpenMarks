@@ -2,7 +2,7 @@ import { makeBookmark } from './model.ts';
 import type { Bookmark, BookmarkDraft } from './model.ts';
 
 export interface ImportRow { draft: BookmarkDraft; sourceLine: number; }
-export interface ImportPreview { rows: ImportRow[]; invalid: { sourceLine: number; reason: string }[]; duplicates: { sourceLine: number; url: string; existing?: Bookmark }[]; }
+export interface ImportPreview { rows: ImportRow[]; invalid: { sourceLine: number; reason: string }[]; duplicates: { sourceLine: number; url: string; incoming: Bookmark; savedCount: number; existing?: Bookmark }[]; }
 export interface ExportVaultWriter {
   createFolder(path: string): Promise<unknown>;
   create(path: string, data: string): Promise<unknown>;
@@ -59,6 +59,7 @@ function rowDraft(value: Record<string, unknown>): BookmarkDraft {
     description: String(value.description ?? value.desc ?? ''), collection: String(value.collection ?? value.folder ?? value.group ?? 'Unsorted'),
     tags: splitTags(value.tags ?? value.tag), notes: String(value.notes ?? ''), favorite: value.favorite === true || value.favorite === 'true',
     status: value.status === 'archived' || value.status === 'read' ? value.status : 'unread',
+    openmarks_review_date: String(value.openmarks_review_date ?? '').trim(),
     created: importedDate(String(value.created ?? value.createdAt ?? value.date ?? '')),
   };
 }
@@ -154,18 +155,22 @@ export function parseMarkdownBookmarks(text: string, sourceLine = 1): ImportRow[
   const tagsBlock = yaml.match(/^tags:\s*\n((?:\s+-.*\n?)*)/mi)?.[1] ?? '';
   const tags = [...tagsBlock.matchAll(/^\s+-\s*(.+)$/gm)].map((match) => match[1].trim().replace(/^['"]|['"]$/g, ''));
   const body = text.slice(end + 4).trim();
-  return [{ draft: { url, title: scalar('title'), description: scalar('description'), collection: scalar('collection'), tags, favorite: scalar('favorite') === 'true', notes: body }, sourceLine }];
+  return [{ draft: { url, openmarks_review_date: scalar('openmarks_review_date'), title: scalar('title'), description: scalar('description'), collection: scalar('collection'), tags, favorite: scalar('favorite') === 'true', notes: body }, sourceLine }];
 }
 
 export function previewImport(rows: ImportRow[], existing: Bookmark[]): ImportPreview {
-  const byUrl = new Map<string, Bookmark>();
-  for (const item of [...existing].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) if (!byUrl.has(item.url)) byUrl.set(item.url, item);
+  const byUrl = new Map<string, Bookmark[]>();
+  for (const item of existing) {
+    const group = byUrl.get(item.url);
+    if (group) group.push(item);
+    else byUrl.set(item.url, [item]);
+  }
   const staged = new Set<string>(); const valid: ImportRow[] = []; const invalid: ImportPreview['invalid'] = []; const duplicates: ImportPreview['duplicates'] = [];
   for (const row of rows) {
     try {
       const normalized = makeBookmark(row.draft);
       const prior = byUrl.get(normalized.url);
-      if (prior || staged.has(normalized.url)) duplicates.push({ sourceLine: row.sourceLine, url: normalized.url, existing: prior });
+      if (prior || staged.has(normalized.url)) duplicates.push({ sourceLine: row.sourceLine, url: normalized.url, incoming: normalized, savedCount: prior?.length ?? 0, existing: prior?.length === 1 ? prior[0] : undefined });
       else { staged.add(normalized.url); valid.push({ ...row, draft: { ...row.draft, url: normalized.url } }); }
     } catch (error) { invalid.push({ sourceLine: row.sourceLine, reason: error instanceof Error ? error.message : 'Invalid bookmark.' }); }
   }
@@ -180,7 +185,7 @@ function escapeCsv(value: string): string {
 }
 
 export function exportCsv(bookmarks: Bookmark[]): string {
-  return ['title,url,description,collection,tags,favorite,status,created,notes', ...bookmarks.map((b) => [b.title, b.url, b.description, b.collection, b.tags.join('|'), String(b.favorite), b.status, b.created, b.notes].map(escapeCsv).join(','))].join('\r\n');
+  return ['title,url,description,collection,tags,favorite,status,created,notes,openmarks_review_date', ...bookmarks.map((b) => [b.title, b.url, b.description, b.collection, b.tags.join('|'), String(b.favorite), b.status, b.created, b.notes, b.openmarks_review_date || ''].map(escapeCsv).join(','))].join('\r\n');
 }
 
 // Preview paths are vault-local and preview retrieval is disabled; keep exports portable without them.
@@ -204,4 +209,43 @@ export function exportBookmarkHtml(bookmarks: Bookmark[]): string {
     return [...nested, ...items].join('\n');
   };
   return `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<META NAME="generator" CONTENT="OpenMarks">\n<TITLE>OpenMarks bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n${render(root)}\n</DL><p>\n`;
+}
+
+// Accept plain XBEL only. No DTDs, network lookups or active HTML.
+export function parseXbel(text: string): ImportRow[] {
+  if (text.length > 10_000_000 || /<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))
+    throw Error('Use a plain XBEL export without DTDs, entities or stylesheets.');
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const root = doc.documentElement;
+  if (root?.localName !== 'xbel' || doc.querySelector('parsererror'))
+    throw Error('Expected unencrypted XBEL XML. Keep your original file and encryption settings intact.');
+  const rows: ImportRow[] = [];
+  function field(node: Element, name: string) {
+    return Array.from(node.children).find(child => child.localName === name)?.textContent?.trim();
+  }
+  function visit(parent: Element, path: string[]) {
+    if (path.length > 64) throw Error('XBEL folders exceed 64 levels.');
+    for (const node of Array.from(parent.children)) {
+      if (node.localName === 'folder') {
+        visit(node, [...path, field(node, 'title') || 'Untitled']);
+      } else if (node.localName === 'bookmark') {
+        const href = node.getAttributeNode('href')?.value.trim() ?? '';
+        rows.push({sourceLine: rows.length + 1, draft: {
+          url: /^https?:\/\//i.test(href) ? href : '',
+          title: field(node, 'title'), description: field(node, 'desc'),
+          collection: path.join('/') || 'Unsorted',
+        }});
+      }
+    }
+  }
+  visit(root, []);
+  if (!rows.length) throw Error('No bookmark entries found in this XBEL file.');
+  return rows;
+}
+
+export function importDifferences(saved: Bookmark, incoming: Bookmark) {
+  const fields = ['title', 'collection', 'description', 'tags', 'openmarks_review_date'] as const;
+  return fields.filter(field => field === 'tags'
+    ? JSON.stringify([...saved.tags].sort()) !== JSON.stringify([...incoming.tags].sort())
+    : saved[field] !== incoming[field]);
 }

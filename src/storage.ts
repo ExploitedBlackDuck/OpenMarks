@@ -14,7 +14,7 @@ export function* filesInFolder(app: App, path: string): Generator<TFile> {
   }
 }
 
-const FIELDS = ['type', 'id', 'title', 'url', 'domain', 'description', 'collection', 'tags', 'favorite', 'status', 'created', 'last_opened', 'favicon', 'favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'favicon_failed_attempts', 'preview_image', 'preview_source'] as const;
+const FIELDS = ['type', 'id', 'title', 'url', 'domain', 'description', 'collection', 'tags', 'favorite', 'status', 'created', 'openmarks_review_date', 'last_opened', 'favicon', 'favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'favicon_failed_attempts', 'preview_image', 'preview_source'] as const;
 type MetadataField = typeof FIELDS[number];
 const OPERATIONAL_FAVICON_FIELDS = new Set<MetadataField>(['favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'favicon_failed_attempts']);
 
@@ -55,8 +55,8 @@ function legacyId(url: string, path: string): string {
 function requireOptionalString(meta: Record<string, unknown>, key: string): string | undefined {
   const value = meta[key];
   if (value === undefined || value === null) return undefined;
-  if (value instanceof Date && !Number.isNaN(value.getTime()) && ['created', 'last_opened', 'favicon_checked_at', 'favicon_retry_at'].includes(key)) {
-    return key === 'created' ? value.toISOString().slice(0, 10) : value.toISOString();
+  if (value instanceof Date && !Number.isNaN(value.getTime()) && ['created', 'openmarks_review_date', 'last_opened', 'favicon_checked_at', 'favicon_retry_at'].includes(key)) {
+    return key === 'created' || key === 'openmarks_review_date' ? value.toISOString().slice(0, 10) : value.toISOString();
   }
   if (typeof value !== 'string') throw new BookmarkNoteError(`The “${key}” property must be text.`);
   return value;
@@ -90,7 +90,7 @@ function asBookmark(meta: Record<string, unknown>, path: string, body = ''): Boo
       tags: Array.isArray(meta.tags) ? meta.tags as string[] : typeof meta.tags === 'string' ? [meta.tags] : [],
       favorite: meta.favorite === true,
       status: (meta.status as Bookmark['status'] | undefined) ?? 'unread',
-      created, last_opened: lastOpened ?? '', favicon: favicon ?? '', favicon_source: faviconSource ?? '',
+      created, openmarks_review_date: requireOptionalString(meta, 'openmarks_review_date'), last_opened: lastOpened ?? '', favicon: favicon ?? '', favicon_source: faviconSource ?? '',
       favicon_checked_at: faviconCheckedAt ?? '', favicon_retry_at: faviconRetryAt ?? '', favicon_etag: faviconEtag ?? '',
       favicon_last_modified: faviconLastModified ?? '', favicon_failed_attempts: Number(meta.favicon_failed_attempts ?? 0),
       path, preview_image: previewImage ?? '', preview_source: previewSource ?? '',
@@ -126,7 +126,7 @@ function formatFrontmatter(item: Bookmark): string {
     if (OPERATIONAL_FAVICON_FIELDS.has(field)) continue;
     const key = field as keyof Bookmark;
     const value = field === 'type' ? 'bookmark' : item[key];
-    if (value === '' && ['last_opened', 'favicon', 'favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'preview_image', 'preview_source'].includes(field)) continue;
+    if (value === '' && ['openmarks_review_date', 'last_opened', 'favicon', 'favicon_source', 'favicon_checked_at', 'favicon_retry_at', 'favicon_etag', 'favicon_last_modified', 'preview_image', 'preview_source'].includes(field)) continue;
     fm[field] = value;
   }
   return `---\n${stringifyYaml(fm).trimEnd()}\n---\n${item.notes ? `${item.notes}\n` : ''}`;
@@ -221,6 +221,22 @@ export class BookmarkStore {
       }
       this.addRecord(saved);
       return saved;
+    });
+  }
+
+  async appendPassage(original: Bookmark, addition: string): Promise<void> {
+    await this.serial(async () => {
+      const file = this.app.vault.getAbstractFileByPath(original.path);
+      if (!(file instanceof TFile) || this.findAllByUrl(original.url).length !== 1 || this.findByUrl(original.url)?.id !== original.id)
+        throw new BookmarkNoteError('The original bookmark is missing or ambiguous. Review it again.');
+      await this.app.vault.process(file, content => {
+        const item = asBookmark(frontmatterFrom(content), file.path, frontmatterBody(content));
+        if (!item || item.id !== original.id || item.notes !== original.notes || item.url !== original.url)
+          throw new BookmarkNoteError('The bookmark changed. Reopen the capture and review the latest note.');
+        const newline = content.startsWith('---\r\n') ? '\r\n' : '\n';
+        return content + (content.endsWith('\n') ? newline : newline + newline) + addition.replace(/\r?\n/g,newline) + newline;
+      });
+      if (!await this.loadFile(file)) throw new BookmarkNoteError('The passage was written but the note could not be reloaded. Check the file before retrying.');
     });
   }
 
@@ -423,7 +439,7 @@ export class BookmarkStore {
         if (OPERATIONAL_FAVICON_FIELDS.has(field)) { delete fm[field]; continue; }
         const key = field as keyof Bookmark;
         const value = item[key];
-        if (value === '' && ['last_opened', 'favicon', 'favicon_source', 'preview_image', 'preview_source'].includes(field)) delete fm[field];
+        if (value === '' && ['openmarks_review_date', 'last_opened', 'favicon', 'favicon_source', 'preview_image', 'preview_source'].includes(field)) delete fm[field];
         else fm[field] = value;
       }
   }

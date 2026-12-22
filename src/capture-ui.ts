@@ -1,3 +1,4 @@
+import { compareBookmark } from './comparison.ts';
 import {App, Modal, Notice, Setting, SuggestModal, TFile} from 'obsidian';
 import {captureBody, validateCapture} from './capture.ts';
 import type {Capture} from './capture.ts';
@@ -20,19 +21,71 @@ export class CaptureModal extends Modal {
     addText('Collection',collection,v=>collection=v);
     const passage = contentEl.createEl('label',{text:'Captured excerpt',cls:'openmarks-capture-excerpt'}).createEl('textarea');
     passage.value=draft.excerpt; passage.rows=5;
-    contentEl.createEl('button',{text:'Remove excerpt'}).onclick=()=>{passage.value='';draft.excerpt='';};
+    contentEl.createEl('button',{text:'Remove excerpt'}).onclick=()=>{passage.value='';draft.excerpt='';duplicate();};
     new Setting(contentEl).setName('Notes').addTextArea(t=>t.onChange(v=>notes=v));
     const feedback=contentEl.createDiv({attr:{role:'status'}});
     const existing=contentEl.createEl('button',{text:'Open existing bookmark note'});
+    const compare=contentEl.createEl('button',{text:'Compare bookmarks', attr:{'aria-expanded':'false'}});
+    const comparison=contentEl.createDiv();
+    const hideComparison=()=>{
+      comparison.empty();
+      compare.setText('Compare bookmarks');
+      compare.setAttribute('aria-expanded','false');
+    };
     const actions=new Setting(contentEl).setName(this.app.vault.getName());
     const save=actions.controlEl.createEl('button',{text:'Save bookmark',cls:'mod-cta'});
+    const preview=contentEl.createEl('button',{text:'Preview additional passage'});
+    const review=contentEl.createDiv();
     const duplicate=()=>{
+      hideComparison();
+      review.empty();
       const mark=this.host.store.findByUrl(draft.url);
       existing.hidden = !mark;
+      compare.hidden = !mark;
+      preview.hidden = !mark || !passage.value.trim();
+      preview.disabled = saving;
       save.disabled = saving || Boolean(mark);
       feedback.setText(mark ? `Already saved as “${mark.title}”.` : '');
       return mark;
     };
+    contentEl.addEventListener('input',hideComparison);
+    passage.addEventListener('input',duplicate);
+    compare.addEventListener('click',()=>{
+      if (compare.getAttribute('aria-expanded')==='true') { hideComparison(); return; }
+      const mark=duplicate();
+      if (!mark || saving) return;
+      const matches=this.host.store.findAllByUrl(draft.url);
+      if (matches.length>1) comparison.createEl('p',{text:'Multiple saved bookmarks match. Showing '+mark.path+'. Appending is unavailable.'});
+      compareBookmark(comparison,mark,{title:draft.title,url:draft.url,collection,tags:[],notes,description:''},passage.value);
+      compare.setText('Close comparison');
+      compare.setAttribute('aria-expanded','true');
+    });
+    preview.addEventListener('click',()=>{
+      const mark=duplicate();
+      if(!mark || saving || !passage.value.trim())return;
+      try {
+        const excerpt=passage.value;
+        const url=validateCapture({...draft,excerpt});
+        if(mark.url!==url || this.host.store.findAllByUrl(url).length!==1) throw Error('Choose a single existing bookmark before appending.');
+        if(notes.trim()) throw Error('Move the new notes elsewhere first. Append only adds the passage.');
+        const addition=captureBody(excerpt,'');
+        review.createEl('p',{text:'Append to '+mark.title+' ('+url+'). Existing passages and personal notes stay in place. Title and collection won’t change.'});
+        review.createEl('pre',{text:excerpt});
+        const apply=review.createEl('button',{text:'Append passage'});
+        apply.addEventListener('click',async()=>{
+          if(saving)return;
+          if(this.host.store.findAllByUrl(draft.url).length!==1 || notes.trim() || passage.value!==excerpt || this.host.store.findByUrl(draft.url)?.id!==mark.id){
+            review.empty();feedback.setText('The capture changed. Review it again.');return;
+          }
+          saving=true;apply.disabled=true;preview.disabled=true;
+          try{
+            await this.host.store.appendPassage(mark,addition);
+            this.close();new Notice('Passage appended.');
+          }catch(error){saving=false;duplicate();feedback.setText(String(error));return;}
+          void this.host.refresh().catch(()=>new Notice('Passage saved. Reopen the manager to refresh.'));
+        });
+      }catch(error){feedback.setText(String(error));}
+    });
     const openExisting = async () => {
       const mark=duplicate(); if (!mark) throw new Error('The existing bookmark was moved or removed.');
       const file=this.app.vault.getAbstractFileByPath(mark.path);

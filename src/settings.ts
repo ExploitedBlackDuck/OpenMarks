@@ -1,3 +1,5 @@
+import { showInstall } from './install-browser.ts';
+import { BookmarkHelpModal } from './help.ts';
 import { registeredVaultId } from './vault-id.ts';
 import { makeBookmarklet } from './capture.ts';
 import { Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
@@ -17,6 +19,7 @@ export interface OpenMarksSettingsHost {
   setFaviconRefreshDays(value: number): Promise<void>;
   clearFaviconCache(): Promise<void>;
   manualRefreshFavicons(): void;
+  manageBrowserExtensions(): Promise<void>;
 }
 
 export class OpenMarksSettingTab extends PluginSettingTab {
@@ -25,6 +28,14 @@ export class OpenMarksSettingTab extends PluginSettingTab {
 
   getSettingDefinitions() {
     return [
+      { type: 'group' as const, heading: 'Help', items: [
+        { name: 'Five-minute quick start', desc: 'Save a passage, find it again, and cite it in a note.',
+          render: (setting: Setting) => { setting.addButton(b => b.setButtonText('Quick start').onClick(() => new BookmarkHelpModal(this.appInstance, true).open())); } },
+        { name: 'What’s new', desc: 'Read the changes in this installed version offline.',
+          render: (setting: Setting) => { setting.addButton(b => b.setButtonText('What’s new').onClick(() => new BookmarkHelpModal(this.appInstance, false).open())); } },
+        { name: 'Help & feedback', desc: 'Open the public issue tracker on GitHub.',
+          render: (setting: Setting) => { setting.controlEl.createEl('a', { text: 'GitHub Issues', attr: { href: 'https://github.com/ExploitedBlackDuck/OpenMarks/issues', target: '_blank', rel: 'noopener noreferrer' } }); } },
+      ] },
       { type: 'group' as const, heading: 'Bookmarks', items: [
         { name: 'Bookmark folder', desc: 'Bookmark notes are stored in _openmarks/bookmarks in this vault. Moving the folder requires a verified migration, so its location is fixed for now.',
           render: () => { } },
@@ -43,6 +54,17 @@ export class OpenMarksSettingTab extends PluginSettingTab {
         { name: 'Gallery previews', desc: 'OpenMarks does not download webpage preview images because Obsidian does not expose controls to restrict redirect destinations. Previews cached in this vault remain available.',
           render: () => { } },
       ] },
+      ...(Platform.isDesktopApp ? [{ type: 'group' as const, heading: 'Browser Extensions', items: [
+        ...(['Safari', 'Chromium', 'Firefox'] as const).map(name => ({
+          name: name === 'Chromium' ? 'Chrome, Edge and other Chromium browsers' : name,
+          desc: name === 'Safari' ? 'Temporary preview for macOS.' : 'Local preview. Your browser will ask you to finish installation.',
+          render: (setting: Setting) => {
+            setting.addButton(b => b.setButtonText('Install for ' + name).onClick(() => showInstall(this.appInstance, name, this.host)));
+          },
+        })),
+        { name: 'Connect this vault', desc: 'Pair a browser, check its connection or stop all browser access.',
+          render: (setting: Setting) => { setting.addButton(b => b.setButtonText('Pair browser').onClick(() => void this.host.manageBrowserExtensions().catch(showSettingsError))); } },
+      ] }] : []),
       ...(Platform.isDesktopApp ? [{ type: 'group' as const, heading: 'Browser capture', items: [
         { name: 'Destination vault', desc: this.appInstance.vault.getName?.() ?? '',
           render: (setting: Setting) => { setting.addButton(button => button.setButtonText('Copy bookmarklet').onClick(async () => {
