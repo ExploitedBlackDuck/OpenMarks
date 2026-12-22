@@ -93,4 +93,8 @@ for (const [file, name] of [
   ['CHANGELOG.md', 'CHANGELOG.md'],
   ['LICENSE', 'LICENSE'],
 ]) await cp(resolve(root, file), resolve(out, name));
+await cp(resolve(root, 'docs/OpenMarks-Clipper.json'), resolve(out, 'docs/OpenMarks-Clipper.json'));
+await cp(resolve(root, 'docs/screenshots'), resolve(out, 'docs/screenshots'), { recursive: true });
 console.log(`Release artifacts are in ${out}`);
+
+await cp(resolve(root, 'docs/Browser-Extensions.md'), resolve(out, 'docs/Browser-Extensions.md'));
